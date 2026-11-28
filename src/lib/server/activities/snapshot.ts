@@ -1,0 +1,202 @@
+import type {
+  ActivityPerson,
+  ActivitySnapshot,
+  AttendanceRecord,
+  EbdClassRecord,
+  EbdEnrollment,
+  EbdLesson,
+  EbdMaterial,
+  EventRecord,
+  EventRegistrationRecord,
+  ManualCalendarEntry,
+  MinistryInterestRecord,
+  MinistryRecord,
+  MinistryVolunteer,
+  ServingAssignmentRecord,
+} from "../../activities/types";
+import { all, one } from "../db";
+import type { Actor } from "../records";
+import { deriveCalendar, resolveRange, type ActivityRange } from "./calendar";
+import { eventManager, hasRole, leader, teacher } from "./shared";
+
+export function activitySnapshot(actor?: Actor, view?: "member", range?: ActivityRange): ActivitySnapshot {
+  const bounds = resolveRange(range),
+    id = actor?.id ?? "",
+    admin = Boolean(actor?.admin && !view);
+  const manageEvents = Boolean(actor && !view && eventManager(actor));
+  const classRows = all<EbdClassRecord>(
+    `SELECT c.*,t.name teacherName,
+    (SELECT count(*) FROM ebd_enrollments n WHERE n.classId=c.id AND n.status='active') enrolled
+    FROM ebd_classes c JOIN members t ON t.id=c.teacherId
+    WHERE (? OR c.visibility='public') AND (c.archived=0 OR ? OR c.teacherId=? OR
+      EXISTS(SELECT 1 FROM ebd_enrollments en WHERE en.classId=c.id AND en.memberId=?))
+    ORDER BY c.name`,
+    Number(Boolean(actor)),
+    Number(admin),
+    actor && !view && hasRole(actor, ["ebd_teacher"]) ? actor.id : "",
+    id,
+  );
+  const ministryRows = all<Omit<MinistryRecord, "openRoles"> & { openRoles: string }>(
+    `SELECT m.*,l.name leaderName,
+    (SELECT count(*) FROM ministry_volunteers v WHERE v.ministryId=m.id AND v.active=1) volunteers
+    FROM act_ministries m JOIN members l ON l.id=m.leaderId WHERE m.archived=0 OR ? OR m.leaderId=? OR
+      EXISTS(SELECT 1 FROM ministry_assignments a WHERE a.ministryId=m.id AND a.memberId=?) OR
+      EXISTS(SELECT 1 FROM ministry_interests i WHERE i.ministryId=m.id AND i.memberId=?) OR
+      EXISTS(SELECT 1 FROM ministry_volunteers v WHERE v.ministryId=m.id AND v.memberId=?) ORDER BY m.name`,
+    Number(admin),
+    actor && !view && hasRole(actor, ["ministry_leader", "ministry_subleader"]) ? actor.id : "",
+    id,
+    id,
+    id,
+  );
+  const ownedClasses = JSON.stringify(
+    classRows.filter((c) => actor && !view && teacher(actor, c.teacherId)).map((c) => c.id),
+  );
+  const ownedMinistries = JSON.stringify(
+    ministryRows.filter((m) => actor && !view && leader(actor, m.leaderId)).map((m) => m.id),
+  );
+  const visibleClasses = JSON.stringify(classRows.map((c) => c.id));
+  const enrollments = actor
+    ? all<EbdEnrollment>(
+        `SELECT e.*,m.name memberName FROM ebd_enrollments e JOIN members m ON m.id=e.memberId
+    WHERE e.memberId=? OR e.classId IN (SELECT value FROM json_each(?)) ORDER BY m.name`,
+        id,
+        ownedClasses,
+      )
+    : [];
+  const lessonRows = all<EbdLesson>(
+    `SELECT * FROM ebd_lessons WHERE classId IN (SELECT value FROM json_each(?))
+    AND (cancelled=0 OR classId IN (SELECT value FROM json_each(?)) OR
+      EXISTS(SELECT 1 FROM ebd_attendance a WHERE a.lessonId=ebd_lessons.id AND a.memberId=?)) ORDER BY startAt`,
+    visibleClasses,
+    ownedClasses,
+    id,
+  );
+  const canShowCode = new Set(
+    classRows.filter((c) => actor && !view && teacher(actor, c.teacherId)).map((c) => c.id),
+  );
+  const lessons = lessonRows.map(({ checkinCode, ...l }) => ({
+    ...l,
+    checkinOpen: Boolean(l.checkinOpen) && Boolean(actor),
+    cancelled: Boolean(l.cancelled),
+    ...(canShowCode.has(l.classId) ? { checkinCode } : {}),
+  }));
+  const attendance = actor
+    ? all<AttendanceRecord>(
+        `SELECT a.*,m.name memberName FROM ebd_attendance a JOIN members m ON m.id=a.memberId
+    JOIN ebd_lessons l ON l.id=a.lessonId WHERE a.memberId=? OR l.classId IN (SELECT value FROM json_each(?))`,
+        id,
+        ownedClasses,
+      ).map((r) => ({ ...r, present: Boolean(r.present) }))
+    : [];
+  const materials = actor
+    ? all<EbdMaterial>(
+        `SELECT f.id,f.classId,f.name,f.mime,f.bytes,f.createdAt FROM ebd_materials f JOIN ebd_classes c ON c.id=f.classId
+    WHERE f.deleted=0 AND c.archived=0 AND (f.classId IN (SELECT value FROM json_each(?)) OR EXISTS(
+      SELECT 1 FROM ebd_enrollments n WHERE n.classId=c.id AND n.memberId=? AND n.status='active')) ORDER BY f.createdAt DESC`,
+        ownedClasses,
+        id,
+      )
+    : [];
+  const interests = actor
+    ? all<MinistryInterestRecord>(
+        `SELECT i.*,m.name memberName FROM ministry_interests i JOIN members m ON m.id=i.memberId
+    WHERE i.memberId=? OR i.ministryId IN (SELECT value FROM json_each(?)) ORDER BY i.rowid DESC`,
+        id,
+        ownedMinistries,
+      )
+    : [];
+  const volunteers = actor
+    ? all<MinistryVolunteer>(
+        `SELECT v.*,m.name memberName FROM ministry_volunteers v JOIN members m ON m.id=v.memberId
+    WHERE v.memberId=? OR v.ministryId IN (SELECT value FROM json_each(?)) ORDER BY m.name`,
+        id,
+        ownedMinistries,
+      ).map((v) => ({ ...v, active: Boolean(v.active) }))
+    : [];
+  const assignments = actor
+    ? all<ServingAssignmentRecord>(
+        `SELECT a.*,m.name memberName FROM ministry_assignments a JOIN members m ON m.id=a.memberId
+    WHERE a.memberId=? OR a.ministryId IN (SELECT value FROM json_each(?)) ORDER BY a.startAt`,
+        id,
+        ownedMinistries,
+      )
+    : [];
+  const events = all<EventRecord>(
+    `SELECT e.*,(SELECT occupied FROM event_occupancy v WHERE v.id=e.id) registrations,
+    (SELECT count(*) FROM event_registrations r WHERE r.eventId=e.id AND r.status='waiting') waiting FROM act_events e
+    WHERE ? OR (e.status='published' AND (? OR e.visibility='public')) OR
+    (e.status='cancelled' AND EXISTS(SELECT 1 FROM event_registrations r WHERE r.eventId=e.id AND r.memberId=?)) ORDER BY e.startAt`,
+    Number(manageEvents),
+    Number(Boolean(actor)),
+    id,
+  );
+  const registrations = actor
+    ? all<EventRegistrationRecord>(
+        `SELECT r.*,m.name memberName FROM event_registrations r JOIN members m ON m.id=r.memberId
+    WHERE ? OR r.memberId=? ORDER BY r.rowid ${manageEvents ? "ASC" : "DESC"}`,
+        Number(manageEvents),
+        id,
+      ).map((r) => ({
+        ...r,
+        confirmationCode: r.memberId === id && r.status === "confirmed" ? r.confirmationCode : "",
+      }))
+    : [];
+  const related = JSON.stringify([
+    ...new Set([
+      id,
+      ...enrollments.map((r) => r.memberId),
+      ...interests.map((r) => r.memberId),
+      ...volunteers.map((r) => r.memberId),
+    ]),
+  ]);
+  const people = actor
+    ? all<Omit<ActivityPerson, "roles"> & { roles: string }>(
+        `SELECT id,name,roles FROM members WHERE archived=0 AND approved=1
+    AND (? OR id IN (SELECT value FROM json_each(?))) ORDER BY name`,
+        Number(admin),
+        related,
+      ).map((p) => ({ ...p, roles: JSON.parse(p.roles) }))
+    : [];
+  const manualEntries = all<ManualCalendarEntry>(
+    `SELECT id,title,details,startAt,endAt,visibility,category,recurrence,until,
+    CASE WHEN ownerId=? THEN ownerId ELSE '' END ownerId FROM calendar_entries
+    WHERE visibility='public' OR (visibility='members' AND ?) OR ownerId=? ORDER BY startAt`,
+    id,
+    Number(Boolean(actor)),
+    id,
+  );
+  const snapshot: ActivitySnapshot = {
+    generatedAt: Date.now(),
+    people,
+    classes: classRows.map((c) => ({
+      ...c,
+      teacherId: actor ? c.teacherId : "",
+      teacherName: actor ? c.teacherName : "",
+      archived: Boolean(c.archived),
+    })),
+    enrollments,
+    lessons,
+    attendance,
+    materials,
+    ministries: ministryRows.map((m) => ({
+      ...m,
+      leaderId: actor ? m.leaderId : "",
+      leaderName: actor ? m.leaderName : "",
+      openRoles: JSON.parse(m.openRoles),
+      archived: Boolean(m.archived),
+    })),
+    interests,
+    volunteers,
+    assignments,
+    events,
+    registrations,
+    manualEntries,
+    calendar: [],
+    birthdayVisible: Boolean(
+      actor && one("SELECT 1 FROM birthday_preferences WHERE memberId=? AND visible=1", id),
+    ),
+  };
+  snapshot.calendar = deriveCalendar(snapshot, actor?.id, bounds);
+  return snapshot;
+}

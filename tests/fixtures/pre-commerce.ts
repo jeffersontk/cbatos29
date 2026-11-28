@@ -1,0 +1,35 @@
+import { database } from "../../src/lib/server/db";
+import { activityMigration } from "../../src/lib/server/activities/schema";
+
+// These upgrade tests start with populated activity data. Restore the actual v5
+// shape, including its original promotion trigger, before opening it for upgrade.
+export function restorePreCommerceSchema() {
+  database().exec(`
+    DROP TABLE landing_settings;
+    DROP TABLE landing_images;
+    DROP INDEX cell_network;
+    DROP INDEX cell_co_leader;
+    ALTER TABLE cells DROP COLUMN coLeaderId;
+    ALTER TABLE cells DROP COLUMN networkId;
+    DROP TABLE cell_network_coordinators;
+    DROP TABLE cell_networks;
+    DROP TRIGGER commerce_archive_member;
+    DROP TRIGGER event_vacancy;
+    DROP VIEW event_occupancy;
+    DROP TABLE store_items;
+    DROP TABLE commerce_tickets;
+    DROP TABLE store_orders;
+    DROP TABLE store_products;
+    DROP TABLE enterprises;
+    ALTER TABLE act_events DROP COLUMN priceCents;
+    ALTER TABLE act_events DROP COLUMN admission;
+    ALTER TABLE members DROP COLUMN entrepreneurVerified;
+    ALTER TABLE members DROP COLUMN churchMember;
+  `);
+  database().exec(
+    activityMigration.slice(
+      activityMigration.indexOf("CREATE TRIGGER event_vacancy"),
+      activityMigration.indexOf("CREATE TRIGGER activity_archive_member"),
+    ),
+  );
+}

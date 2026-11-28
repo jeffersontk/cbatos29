@@ -84,9 +84,10 @@ export const platformModules: PlatformModule[] = [
     slug: "store",
     title: "Loja",
     description: "Encomendas online com retirada presencial e acompanhamento do pedido.",
-    stage: "planejado",
+    stage: "ativo",
     href: "/dashboard/store",
   },
+  { slug:"entrepreneurs",title:"Empreendedores",description:"Vitrine dos empreendedores verificados da igreja.",stage:"ativo",href:"/dashboard/entrepreneurs" },
   {
     slug: "ministries",
     title: "Ministerios",

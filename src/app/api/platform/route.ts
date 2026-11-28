@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 
-import { getDashboardSnapshot, getMemberSnapshot, getPublicSnapshot } from "@/lib/platform/data";
+import { getAuthSession } from "@/lib/auth/server";
+import { getCommunitySnapshot } from "@/lib/server/community";
 
-export function GET() {
-  return NextResponse.json({
-    dashboard: getDashboardSnapshot(),
-    member: getMemberSnapshot(),
-    public: getPublicSnapshot(),
-  });
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const session = await getAuthSession();
+  if (!session) return NextResponse.json({ message: "Autenticação necessária." }, { status: 401 });
+  return NextResponse.json({ data: getCommunitySnapshot(session) }, { headers: { "Cache-Control": "no-store" } });
 }

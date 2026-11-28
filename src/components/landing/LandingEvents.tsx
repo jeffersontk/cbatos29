@@ -1,0 +1,12 @@
+import Link from "next/link";
+import { ArrowUpRight, CalendarDays, MapPin } from "lucide-react";
+import type { EventRecord } from "@/lib/activities/types";
+import { formatActivityDate } from "@/lib/activities/dates";
+import { formatMoney } from "@/lib/commerce/money";
+
+export default function LandingEvents({events=[]}:{events?:EventRecord[]}) {
+  return <section id="eventos" aria-labelledby="events-title" className="scroll-mt-20 bg-[#f4f3ef] px-5 py-16 text-[#09090b] sm:px-8 sm:py-24"><div className="mx-auto max-w-6xl">
+    <div className="mb-9 flex flex-wrap items-end justify-between gap-5"><div><p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-[#71717a]">Viva em comunidade</p><h2 id="events-title" className="text-3xl font-bold tracking-tight sm:text-5xl">Encontros que aproximam.</h2></div><Link href="/calendar" className="inline-flex min-h-11 items-center gap-3 border-b border-[#a1a1aa] text-sm font-semibold">Ver agenda<ArrowUpRight className="size-4"/></Link></div>
+    {events.length ? <div className="grid gap-5 md:grid-cols-3">{events.slice(0,3).map(event=><article key={event.id} className="flex flex-col rounded-xl border border-black/10 bg-white p-6"><CalendarDays className="mb-6 size-7 text-primary"/><p className="text-xs font-semibold text-primary">{formatActivityDate(event.startAt)}</p><h3 className="mt-3 break-words text-xl font-semibold">{event.title}</h3><p className="mt-3 line-clamp-3 text-sm leading-relaxed text-[#52525b]">{event.description}</p><p className="mt-5 flex items-start gap-2 text-sm text-[#52525b]"><MapPin className="mt-0.5 size-4 shrink-0"/>{event.location}</p><div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-7"><span className="text-xs font-semibold">{event.priceCents?formatMoney(event.priceCents):"Gratuito"}</span><Link href="/loja" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold">Participar<ArrowUpRight className="size-4"/></Link></div></article>)}</div> : <div className="flex flex-col gap-5 rounded-xl border border-black/10 bg-white p-7 sm:flex-row sm:items-center"><CalendarDays className="size-9 shrink-0 text-primary"/><div><h3 className="text-lg font-semibold">Novos encontros estão a caminho.</h3><p className="mt-2 text-sm leading-relaxed text-[#52525b]">Acompanhe a agenda da igreja para conhecer a programação e os próximos eventos.</p></div></div>}
+  </div></section>;
+}

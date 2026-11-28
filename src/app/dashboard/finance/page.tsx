@@ -1,3 +1,4 @@
+import PreviewNotice from "@/components/PreviewNotice";
 import { Clock3, CreditCard, ShieldCheck } from "lucide-react";
 
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
@@ -11,6 +12,7 @@ export default function FinancePage() {
       subtitle="Você deixou o financeiro para um próximo ciclo, então esta área foi mantida como trilha técnica e de produto, sem misturar isso com a v1."
       actions={[{ label: "Voltar à visão geral", href: "/dashboard", variant: "outline" }]}
     >
+      <PreviewNotice />
       <section className="grid gap-4 md:grid-cols-3">
         <KpiCard title="Cobrança de eventos" value="Preparado" helper="Fluxo de eventos já considera gratuitos e pagos." icon={CreditCard} />
         <KpiCard title="Loja com retirada" value="Preparada" helper="Pedidos e status já estão modelados para evoluir." icon={Clock3} />

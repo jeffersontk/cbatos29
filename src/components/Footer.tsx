@@ -6,8 +6,9 @@ import { Calendar, Church, Clock, LogIn, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { churchProfile } from "@/lib/platform/data";
 
-export default function Footer() {
+export default function Footer({compact=false,footerText}:{compact?:boolean;footerText?:string}) {
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
+  if(compact)return <footer className="border-t bg-background px-4 py-6 text-center text-sm text-muted-foreground sm:px-6"><p>© {new Date().getFullYear()} {footerText??`${churchProfile.name} · ${churchProfile.subtitle}`}</p></footer>;
 
   return (
     <footer className="bg-primary text-primary-foreground">
@@ -60,7 +61,7 @@ export default function Footer() {
           <div className="space-y-4">
             <h4 className="font-semibold">Plataforma</h4>
             <div className="space-y-3 text-sm text-primary-foreground/85">
-              <p>Um login unico identifica o conjunto de roles do usuario e libera a area correta automaticamente.</p>
+              <p>Acesse seu perfil, acompanhe as atividades e participe da vida da comunidade.</p>
               <div className="flex gap-3">
                 <Button asChild variant="outline" className="border-white/20 bg-white/10 text-white hover:bg-white/20">
                   <Link href="/login">

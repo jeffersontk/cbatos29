@@ -1,3 +1,4 @@
+import PreviewNotice from "@/components/PreviewNotice";
 import { Bell, MessageSquare, Send } from "lucide-react";
 
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
@@ -11,6 +12,7 @@ export default function CommunicationPage() {
       subtitle="Este módulo não estava no núcleo que você priorizou agora, mas ele aparece como apoio natural para eventos, EBD, células e integração."
       actions={[{ label: "Voltar à visão geral", href: "/dashboard", variant: "outline" }]}
     >
+      <PreviewNotice />
       <section className="grid gap-4 md:grid-cols-3">
         <KpiCard title="Campanhas" value="3" helper="Fluxos ligados a eventos, EBD e integração." icon={Send} />
         <KpiCard title="Avisos da semana" value="7" helper="Lembretes para cultos, aulas e retiradas." icon={Bell} />

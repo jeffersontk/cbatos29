@@ -1,0 +1,4 @@
+{$APP_HOST:atos29.interno} {
+    tls internal
+    reverse_proxy app:3000
+}
