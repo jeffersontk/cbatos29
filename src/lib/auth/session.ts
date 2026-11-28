@@ -61,6 +61,45 @@ export function normalizeRoles(roles: AppUserRole[]) {
   return Array.from(new Set(roles));
 }
 
+export function encodeAuthSession(session: AppSession) {
+  return encodeURIComponent(
+    JSON.stringify({
+      ...session,
+      roles: normalizeRoles(session.roles),
+    }),
+  );
+}
+
+export function decodeAuthSession(value?: string | null): AppSession | null {
+  if (!value) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(decodeURIComponent(value)) as Partial<AppSession>;
+
+    if (!parsed.name || !parsed.email || !parsed.source || !Array.isArray(parsed.roles)) {
+      return null;
+    }
+
+    const roles = parsed.roles.filter((role): role is AppUserRole => rolePriority.includes(role as AppUserRole));
+
+    if (!roles.length) {
+      return null;
+    }
+
+    return {
+      roles: normalizeRoles(roles),
+      memberId: parsed.memberId,
+      name: parsed.name,
+      email: parsed.email,
+      source: parsed.source,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function hasAnyRole(session: AppSession | null, roles: AppUserRole[]) {
   if (!session) {
     return false;
