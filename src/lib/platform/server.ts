@@ -16,8 +16,6 @@ export async function getMemberSnapshotForSession(session: AppSession) {
   return getMemberSnapshot(session.memberId, {
     fallbackName: accessRequest?.name ?? session.name,
     fallbackEmail: accessRequest?.email ?? session.email,
-    fallbackPhone: accessRequest?.phone,
-    fallbackNeighborhood: accessRequest?.neighborhood,
     source: session.source === "signup" ? "signup" : "imported",
   });
 }

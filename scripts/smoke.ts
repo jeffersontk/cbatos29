@@ -1,0 +1,436 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve, dirname } from "node:path";
+import { createServer } from "node:net";
+import { randomBytes, randomUUID } from "node:crypto";
+
+async function main() {
+  const directory = mkdtempSync(join(tmpdir(), "atos29-http-"));
+  process.env.COMMUNITY_DB_PATH = join(directory, "community.sqlite");
+  process.env.MAIL_OUTBOX_DIR = join(directory, "mail");
+  process.env.ACTIVITY_MATERIALS_DIR = join(directory, "materials");
+  process.env.ADMIN_EMAIL = "admin@example.test";
+  process.env.ADMIN_PASSWORD = randomBytes(24).toString("base64url");
+  process.env.ADMIN_NAME = "Admin Teste";
+  Object.assign(process.env, { NODE_ENV: "development" });
+  delete process.env.MAIL_WEBHOOK_URL;
+  const auth = await import("../src/lib/server/auth");
+  const db = await import("../src/lib/server/db");
+  const { executeCommunityAction } = await import("../src/lib/server/community");
+  const probe = createServer();
+  await new Promise<void>(done => probe.listen(0, "127.0.0.1", done));
+  const port = (probe.address() as { port: number }).port;
+  await new Promise<void>(done => probe.close(() => done()));
+  const base = `http://127.0.0.1:${port}`;
+  process.env.APP_BASE_URL = base;
+  auth.bootstrapAdmin();
+  const admin = auth.authenticate(process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD)!;
+  const password = randomBytes(24).toString("base64url");
+  const member = auth.registerAccount({ name: "Teste HTTP", email: "member@example.test", phone: "21999990000", neighborhood: "Centro", password });
+  const other = auth.registerAccount({ name: "Outro HTTP", email: "other@example.test", phone: "21999991111", neighborhood: "Centro", password });
+  const adminToken = auth.createSession(admin.memberId!);
+  const memberToken = auth.createSession(member.memberId!);
+  const otherToken = auth.createSession(other.memberId!);
+  executeCommunityAction(admin, "member.approve", { id: other.memberId });
+  await auth.requestPasswordReset(other.email);
+  const mail = JSON.parse(readFileSync(join(process.env.MAIL_OUTBOX_DIR!, readdirSync(process.env.MAIL_OUTBOX_DIR!)[0]), "utf8"));
+  db.closeDatabase();
+
+  const child = spawn(process.execPath, [resolve("node_modules/next/dist/bin/next"), "start", "--hostname", "127.0.0.1", "--port", String(port)], {
+    env: { ...process.env, NODE_ENV: "production" }, windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
+  });
+  let logs = "";
+  child.stdout.on("data", chunk => { logs = (logs + chunk).slice(-5000); });
+  child.stderr.on("data", chunk => { logs = (logs + chunk).slice(-5000); });
+  const cookie = (token: string) => `cb_atos29_session=${token}`;
+  const get = (path: string, token?: string) => fetch(base + path, { redirect: "manual", headers: token ? { Cookie: cookie(token) } : {} });
+  const post = (token: string, action: string, payload: unknown, origin = base) => fetch(base + "/api/community", {
+    method: "POST", headers: { Cookie: cookie(token), Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ action, payload }),
+  });
+  const activity = (token: string, action: string, payload: unknown) => fetch(base + "/api/activities", {
+    method: "POST", headers: { Cookie: cookie(token), Origin: base, "Content-Type": "application/json" }, body: JSON.stringify({ action, payload }),
+  });
+  const commerce = (token: string, action: string, payload: unknown) => fetch(base + "/api/commerce", {
+    method: "POST", headers: { Cookie: cookie(token), Origin: base, "Content-Type": "application/json" }, body: JSON.stringify({ action, payload }),
+  });
+  const checkoutRequest = (items: unknown[], token?: string, extra: object = {}) => fetch(base + "/api/commerce/checkout", {
+    method: "POST", headers: { Origin: base, "Content-Type": "application/json", ...(token ? { Cookie: cookie(token) } : {}) },
+    body: JSON.stringify({ requestId: randomUUID(), name: "Comprador HTTP", email: token ? member.email : "visitor@example.test", phone: "21999994444", notes: "", items, ...extra }),
+  });
+  const receiptRequest = (token: string) => fetch(base + "/api/commerce/receipt", { headers: { "X-Order-Token": token } });
+  async function submit(path: string, fields: Record<string, string>, token?: string) {
+    const page = await get(path, token);
+    assert.equal(page.status, 200, `form ${path}`);
+    const html = await page.text();
+    const body = new FormData();
+    const decode = (value: string) => value.replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+    for (const match of html.matchAll(/<input\b[^>]*>/gu)) {
+      const name = match[0].match(/\bname="([^"]*)"/u)?.[1];
+      if (name?.startsWith("$ACTION_")) body.set(decode(name), decode(match[0].match(/\bvalue="([^"]*)"/u)?.[1] ?? ""));
+    }
+    assert.ok([...body.keys()].some(name => name.startsWith("$ACTION_ID_") || name.startsWith("$ACTION_REF_")), `Server action rendered on ${path}`);
+    for (const [key, value] of Object.entries(fields)) body.set(key, value);
+    return fetch(base + path, { method: "POST", redirect: "manual", headers: { Origin: base, ...(token ? { Cookie: cookie(token) } : {}) }, body });
+  }
+  let checks = 0;
+  function checked(message: string) { checks++; console.log(`OK ${checks}: ${message}`); }
+  try {
+    let ready = false;
+    for (let i = 0; i < 150; i++) {
+      if (child.exitCode !== null) throw new Error("Servidor não iniciou: " + logs);
+      try { ready = (await get("/login")).status === 200; } catch {}
+      if (ready) break;
+      await new Promise(done => setTimeout(done, 200));
+    }
+    assert.ok(ready, "Servidor iniciou dentro do prazo: " + logs);
+    for (const path of ["/", "/login", "/signup", "/auth/forgot-password", "/auth/reset-password"]) assert.equal((await get(path)).status, 200, path);
+    checked("Páginas públicas e formulários disponíveis");
+    for (const path of ["/api/community", "/api/platform"]) assert.equal((await get(path)).status, 401, path);
+    assert.equal((await get("/dashboard")).status, 307);
+    assert.equal((await get("/dashboard", encodeURIComponent(JSON.stringify({ ...member, roles: ["admin"] })))).status, 307);
+    assert.equal((await get("/dashboard", memberToken)).status, 307);
+    checked("Sem sessão, cookie forjado e membro comum não acessam a gestão");
+    for (const path of ["/dashboard", "/dashboard/members", "/dashboard/cells", "/member"]) assert.equal((await get(path, adminToken)).status, 200, path);
+    checked("Administrador acessa gestão e portal pessoal");
+    assert.equal((await post(adminToken, "member.approve", { id: member.memberId }, "https://outside.test")).status, 403);
+    assert.equal((await post(memberToken, "member.approve", { id: member.memberId })).status, 403);
+    const noOrigin = await fetch(base + "/api/community", { method: "POST", headers: { Cookie: cookie(adminToken), "Content-Type": "application/json" }, body: JSON.stringify({ action: "member.approve", payload: { id: member.memberId } }) });
+    assert.equal(noOrigin.status, 403);
+    checked("API rejeita origem externa, origem ausente e elevação de privilégio");
+    const cellResult = await post(adminToken, "cell.save", { cell: { name: "Célula HTTP", neighborhood: "Centro", capacity: 2, schedule: "Terça 20h", focus: "Famílias" } });
+    assert.equal(cellResult.status, 200);
+    const cell = (await cellResult.json()).data.cells[0];
+    assert.equal((await post(memberToken, "cell.request", { cellId: cell.id })).status, 200);
+    assert.equal((await post(memberToken, "cell.request", { cellId: cell.id })).status, 400);
+    const pending = (await (await get("/api/community", adminToken)).json()).data.requests.find((r: { memberId: string }) => r.memberId === member.memberId);
+    assert.equal((await post(adminToken, "cell.review", { id: pending.id, approved: true })).status, 200);
+    checked("Novo cadastro solicita célula imediatamente; liderança aprova o vínculo");
+    const familyResponse = await post(memberToken, "family.save", { family: { name: "Familiar HTTP", relationship: "Filha", phone: "21999992222", linkedToCell: true, birthday: "12 de abril" } });
+    assert.equal(familyResponse.status, 200);
+    const family = (await familyResponse.json()).data.family[0];
+    assert.equal((await post(otherToken, "family.delete", { id: family.id })).status, 403);
+    assert.equal((await post(adminToken, "cell.assign", { memberId: other.memberId, cellId: cell.id })).status, 400);
+    const own = (await (await get("/api/community", memberToken)).json()).data;
+    assert.deepEqual(own.members.map((m: { id: string }) => m.id), [member.memberId]);
+    assert.equal(own.family[0].name, "Familiar HTTP");
+    assert.equal(own.cells.find((c: { id: string }) => c.id === cell.id).vacancies, 0);
+    checked("Família persistida, isolamento entre contas e lotação protegida");
+    const profileResponse = await post(memberToken, "profile.save", { profile: { name: "Nome atualizado HTTP", phone: "21999990000", neighborhood: "Centro", birthday: "12/04", email: "updated@example.test" } });
+    assert.equal(profileResponse.status, 200);
+    const profile = (await profileResponse.json()).data;
+    assert.equal(profile.members[0].email, member.email);
+    assert.equal(profile.profileChanges[0].email, "updated@example.test");
+    checked("Alteração sensível de e-mail aguarda revisão sem trocar o login");
+    const login = await submit("/login", { email: process.env.ADMIN_EMAIL!, password: process.env.ADMIN_PASSWORD!, next: "/dashboard" });
+    assert.equal(login.status, 303);
+    assert.equal(login.headers.get("location"), "/dashboard");
+    const sessionCookie = login.headers.get("set-cookie")!;
+    assert.match(sessionCookie, /HttpOnly/i);
+    const issued = sessionCookie.match(/cb_atos29_session=([^;]+)/u)![1];
+    assert.equal((await get("/api/community", issued)).status, 200);
+    assert.equal((await get("/logout", issued)).status, 405);
+    assert.equal((await get("/api/community", issued)).status, 200);
+    assert.equal((await fetch(base + "/logout", { method: "POST", redirect: "manual", headers: { Cookie: cookie(issued), Origin: "https://outside.test" } })).status, 403);
+    await fetch(base + "/logout", { method: "POST", redirect: "manual", headers: { Cookie: cookie(issued), Origin: base } });
+    assert.equal((await get("/api/community", issued)).status, 401);
+    checked("Login real por formulário e logout revogam a sessão");
+    const resetToken = new URL(mail.url).searchParams.get("token")!;
+    const newPassword = randomBytes(24).toString("base64url");
+    const reset = await submit("/auth/reset-password?token=" + encodeURIComponent(resetToken), { token: resetToken, password: newPassword, passwordConfirmation: newPassword });
+    assert.equal(reset.status, 200);
+    assert.match(await reset.text(), /Senha definida/);
+    assert.equal((await get("/api/community", otherToken)).status, 401);
+    checked("Redefinição por formulário invalida sessões anteriores");
+    const signup = await submit("/signup", { name: "Novo Formulário", email: "signup@example.test", phone: "21999993333", neighborhood: "Centro", password, passwordConfirmation: password, next: "/member" });
+    assert.equal(signup.status, 303);
+    assert.equal(signup.headers.get("location"), "/member");
+    const signupCookie = signup.headers.get("set-cookie")!.match(/cb_atos29_session=([^;]+)/u)![1];
+    const signupData = (await (await get("/api/community", signupCookie)).json()).data;
+    assert.equal(signupData.members[0].approved, true);
+    assert.deepEqual(signupData.members[0].roles, ["member_common"]);
+    const googleUnavailable = await get("/auth/google");
+    assert.equal(googleUnavailable.status, 303);
+    assert.match(googleUnavailable.headers.get("location")!, /googleError=config/);
+    checked("Cadastro libera membro na hora; Google sem credenciais retorna uma orientação segura");
+    for (const path of ["/dashboard/ebd", "/dashboard/events", "/dashboard/ministries", "/dashboard/calendar"]) assert.equal((await get(path, adminToken)).status, 200, path);
+    assert.equal((await get("/api/activities")).status, 401);
+    assert.equal((await get("/api/activities/public")).status, 200);
+    checked("Módulos 5 a 8 renderizam; API privada exige sessão e catálogo público responde");
+
+    const activityClassResult = await activity(adminToken, "class.save", { class: { name: "Turma HTTP", description: "Estudo bíblico", teacherId: admin.memberId, capacity: 1, room: "Sala 1", visibility: "members" } });
+    assert.equal(activityClassResult.status, 200);
+    const activityClass = (await activityClassResult.json()).data.classes.find((row: { name: string }) => row.name === "Turma HTTP");
+    assert.equal((await activity(memberToken, "class.enroll", { classId: activityClass.id })).status, 200);
+    // The other account's old session was revoked in the recovery test; authenticate again.
+    db.closeDatabase();
+    const replacementOtherToken = auth.createSession(other.memberId!);
+    db.closeDatabase();
+    assert.equal((await activity(replacementOtherToken, "class.enroll", { classId: activityClass.id })).status, 400);
+    const activityStart = new Date(Date.now() + 10 * 60000).toISOString();
+    const activityEnd = new Date(Date.now() + 70 * 60000).toISOString();
+    const lessonResult = await activity(adminToken, "lesson.save", { lesson: { classId: activityClass.id, title: "Aula HTTP", startAt: activityStart, endAt: activityEnd, checkinOpen: true } });
+    assert.equal(lessonResult.status, 200);
+    const lesson = (await lessonResult.json()).data.lessons.find((row: { title: string }) => row.title === "Aula HTTP");
+    assert.ok(lesson.checkinCode);
+    const enrolledData = (await (await get("/api/activities?view=member", memberToken)).json()).data;
+    assert.ok(!enrolledData.lessons.find((row: { id: string }) => row.id === lesson.id).checkinCode);
+    assert.equal((await activity(memberToken, "lesson.checkin", { lessonId: lesson.id, code: lesson.checkinCode })).status, 200);
+    assert.equal((await activity(replacementOtherToken, "attendance.save", { lessonId: lesson.id, memberId: member.memberId, present: true })).status, 403);
+    checked("EBD limita matrícula, protege código de aula e registra presença pelo membro");
+
+    const upload = new FormData();
+    upload.set("classId", activityClass.id);
+    upload.set("file", new Blob(["Material bíblico HTTP"], { type: "text/plain" }), "aula.txt");
+    const uploadResponse = await fetch(base + "/api/activities/materials", { method: "POST", headers: { Cookie: cookie(adminToken), Origin: base }, body: upload });
+    assert.equal(uploadResponse.status, 200);
+    const material = (await uploadResponse.json()).data.materials.find((row: { name: string }) => row.name === "aula.txt");
+    const materialPath = "/api/activities/materials/" + material.id;
+    const download = await get(materialPath, memberToken);
+    assert.equal(download.status, 200);
+    assert.match(download.headers.get("content-disposition")!, /attachment/);
+    assert.equal(download.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(await download.text(), "Material bíblico HTTP");
+    assert.equal((await get(materialPath, replacementOtherToken)).status, 403);
+    assert.equal((await activity(memberToken, "class.unenroll", { classId: activityClass.id })).status, 200);
+    assert.equal((await get(materialPath, memberToken)).status, 403);
+    const fakeUpload = new FormData();
+    fakeUpload.set("classId", activityClass.id);
+    fakeUpload.set("file", new Blob(["<html>not a PDF</html>"], { type: "application/pdf" }), "fake.pdf");
+    assert.equal((await fetch(base + "/api/activities/materials", { method: "POST", headers: { Cookie: cookie(adminToken), Origin: base }, body: fakeUpload })).status, 400);
+    checked("Material privado faz upload/download com autorização e rejeita tipo falsificado");
+
+    const ministryResult = await activity(adminToken, "ministry.save", { ministry: { name: "Recepção HTTP", description: "Acolhimento", leaderId: admin.memberId, openRoles: ["Acolhimento"] } });
+    assert.equal(ministryResult.status, 200);
+    const ministry = (await ministryResult.json()).data.ministries.find((row: { name: string }) => row.name === "Recepção HTTP");
+    const interestResult = await activity(memberToken, "ministry.interest", { ministryId: ministry.id, availability: "Domingos pela manhã" });
+    assert.equal(interestResult.status, 200);
+    const interest = (await interestResult.json()).data.interests.find((row: { ministryId: string }) => row.ministryId === ministry.id);
+    assert.equal((await activity(memberToken, "interest.review", { id: interest.id, status: "integrated" })).status, 403);
+    assert.equal((await activity(adminToken, "interest.review", { id: interest.id, status: "integrated" })).status, 200);
+    const servingStart = new Date(Date.now() + 86400000).toISOString();
+    const servingEnd = new Date(Date.now() + 93600000).toISOString();
+    const servingResult = await activity(adminToken, "assignment.save", { assignment: { ministryId: ministry.id, memberId: member.memberId, role: "Acolhimento", startAt: servingStart, endAt: servingEnd, notes: "Chegar 15 minutos antes" } });
+    assert.equal(servingResult.status, 200);
+    const serving = (await servingResult.json()).data.assignments.find((row: { memberId: string }) => row.memberId === member.memberId);
+    assert.equal((await activity(memberToken, "assignment.respond", { id: serving.id, status: "confirmed" })).status, 200);
+    assert.equal((await activity(replacementOtherToken, "assignment.respond", { id: serving.id, status: "replacement" })).status, 403);
+    assert.equal((await activity(memberToken, "assignment.respond", { id: serving.id, status: "replacement" })).status, 200);
+    assert.equal((await activity(adminToken, "assignment.save", { assignment: { ministryId: ministry.id, memberId: member.memberId, role: "Apoio", startAt: servingStart, endAt: servingEnd } })).status, 400);
+    checked("Ministério integra voluntário, escala tem resposta própria e impede sobreposição");
+
+    const eventResult = await activity(adminToken, "event.save", { event: { title: "Evento gratuito HTTP", description: "Encontro", location: "Templo", startAt: activityStart, endAt: activityEnd, capacity: 1, status: "published", visibility: "public" } });
+    assert.equal(eventResult.status, 200);
+    const activityEvent = (await eventResult.json()).data.events.find((row: { title: string }) => row.title === "Evento gratuito HTTP");
+    const firstRegistration = await activity(memberToken, "event.register", { eventId: activityEvent.id });
+    assert.equal(firstRegistration.status, 200);
+    const firstReg = (await firstRegistration.json()).data.registrations.find((row: { eventId: string }) => row.eventId === activityEvent.id);
+    assert.equal(firstReg.status, "confirmed");
+    const secondRegistration = await activity(replacementOtherToken, "event.register", { eventId: activityEvent.id });
+    assert.equal(secondRegistration.status, 200);
+    assert.equal((await secondRegistration.json()).data.registrations.find((row: { eventId: string }) => row.eventId === activityEvent.id).status, "waiting");
+    assert.equal((await activity(memberToken, "registration.cancel", { id: firstReg.id })).status, 200);
+    const promoted = (await (await get("/api/activities?view=member", replacementOtherToken)).json()).data.registrations.find((row: { eventId: string }) => row.eventId === activityEvent.id);
+    assert.equal(promoted.status, "confirmed");
+    assert.ok(promoted.confirmationCode);
+    assert.equal((await activity(replacementOtherToken, "event.checkin", { eventId: activityEvent.id, code: promoted.confirmationCode })).status, 403);
+    assert.equal((await activity(adminToken, "event.checkin", { eventId: activityEvent.id, code: promoted.confirmationCode })).status, 200);
+    checked("Evento gratuito respeita lotação, promove espera e valida check-in individual");
+
+    const calendarStart = new Date(Date.now() + 2 * 86400000).toISOString();
+    const calendarEnd = new Date(Date.now() + 2 * 86400000 + 3600000).toISOString();
+    const until = new Date(Date.now() + 16 * 86400000).toISOString().slice(0, 10);
+    assert.equal((await activity(adminToken, "calendar.save", { entry: { title: "Culto público HTTP", details: "Celebração", startAt: calendarStart, endAt: calendarEnd, visibility: "public", category: "Culto", recurrence: "weekly", until } })).status, 200);
+    assert.equal((await activity(adminToken, "calendar.save", { entry: { title: "Acompanhamento privado HTTP", details: "Reservado", startAt: calendarStart, endAt: calendarEnd, visibility: "private", category: "Reunião", recurrence: "none", until: null } })).status, 200);
+    const publicResponse = await get("/api/activities/public");
+    const publicText = await publicResponse.text();
+    const publicData = JSON.parse(publicText).data;
+    assert.ok(publicData.calendar.some((row: { title: string }) => row.title === "Culto público HTTP"));
+    assert.ok(publicData.calendar.some((row: { source: string; sourceId: string }) => row.source === "event" && row.sourceId === activityEvent.id));
+    assert.ok(!publicText.includes("Acompanhamento privado HTTP"));
+    assert.ok(!publicText.includes(member.memberId!));
+    assert.ok(!publicText.includes(promoted.confirmationCode));
+    assert.equal(publicData.registrations.length, 0);
+    assert.equal(publicData.attendance.length, 0);
+    const ownAgenda = (await (await get("/api/activities?view=member", memberToken)).json()).data;
+    assert.ok(ownAgenda.calendar.some((row: { source: string; sourceId: string }) => row.source === "serving" && row.sourceId === serving.id));
+    assert.ok(!ownAgenda.calendar.some((row: { title: string }) => row.title === "Acompanhamento privado HTTP"));
+    assert.equal((await activity(adminToken, "event.cancel", { id: activityEvent.id })).status, 200);
+    const afterCancel = (await (await get("/api/activities/public")).json()).data;
+    assert.ok(!afterCancel.calendar.some((row: { source: string; sourceId: string }) => row.source === "event" && row.sourceId === activityEvent.id));
+    checked("Agenda integra origens e recorrência, filtra privacidade e acompanha cancelamentos");
+    for (const path of ["/loja", "/loja/pedido"]) assert.equal((await get(path)).status, 200, path);
+    assert.equal((await get("/empreendedores")).status, 307);
+    assert.equal((await get("/api/commerce")).status, 401);
+    assert.equal((await get("/api/commerce/public")).status, 200);
+    assert.equal((await get("/dashboard/entrepreneurs", adminToken)).status, 200);
+    checked("Loja e recibo são públicos; vitrine e gestão exigem o acesso adequado");
+
+    const storeAccountResponse = await post(adminToken, "member.save", { member: { name: "Equipe Loja HTTP", email: "store@example.test", roles: ["store_manager"], status: "Ativo" } });
+    assert.equal(storeAccountResponse.status, 200);
+    const storePerson = (await storeAccountResponse.json()).data.members.find((row: { email: string }) => row.email === "store@example.test");
+    const storeToken = auth.createSession(storePerson.id);
+    db.closeDatabase();
+    assert.equal((await get("/dashboard/store", storeToken)).status, 200);
+    assert.equal((await get("/dashboard/members", storeToken)).status, 307);
+    assert.equal((await get("/dashboard/events", storeToken)).status, 307);
+    assert.equal((await commerce(storeToken, "membership.verify", { id: member.memberId, churchMember: true, entrepreneurVerified: true })).status, 403);
+    const productResponse = await commerce(storeToken, "product.save", { product: { name: "Camiseta HTTP", category: "Vestuário", description: "Retirada na igreja", stock: 2, priceCents: 5000 } });
+    assert.equal(productResponse.status, 200);
+    const product = (await productResponse.json()).data.products.find((row: { name: string }) => row.name === "Camiseta HTTP");
+    checked("Responsável da loja gerencia produtos sem acesso pastoral ou à verificação de membros");
+
+    const guestRequestId = randomUUID();
+    const guestItems = [{ kind: "product", productId: product.id, quantity: 2, mode: "stock" }];
+    const guestCheckout = await checkoutRequest(guestItems, undefined, { requestId: guestRequestId, totalCents: 1 });
+    assert.equal(guestCheckout.status, 201);
+    const guest = await guestCheckout.json();
+    assert.equal(guest.order.totalCents, 10000);
+    assert.equal(guest.order.memberId, null);
+    assert.equal((await checkoutRequest(guestItems, undefined, { requestId: guestRequestId })).status, 409);
+    assert.equal((await receiptRequest(guest.order.id)).status, 404);
+    assert.equal((await receiptRequest(guest.accessToken)).status, 200);
+    const unrelatedOrders = (await (await get("/api/commerce?view=member", memberToken)).json()).data.orders;
+    assert.equal(unrelatedOrders.some((row: { id: string }) => row.id === guest.order.id), false);
+    const afterSale = (await (await get("/api/commerce/public")).json()).data;
+    assert.equal(afterSale.products.find((row: { id: string }) => row.id === product.id).stock, 0);
+    assert.equal(afterSale.orders.length, 0);
+    checked("Visitante envia pedido com preço do servidor, estoque reservado e recibo privado por token");
+    for (const status of ["confirmed", "preparing", "ready"]) assert.equal((await commerce(storeToken, "order.update", { id: guest.order.id, status, pickupInstructions: "Retire na secretaria." })).status, 200);
+    assert.equal((await commerce(storeToken, "order.update", { id: guest.order.id, status: "collected", pickupCode: "wrong" })).status, 400);
+    assert.equal((await commerce(storeToken, "order.update", { id: guest.order.id, status: "collected", pickupCode: guest.order.pickupCode })).status, 200);
+    assert.equal((await commerce(storeToken, "order.cancel", { id: guest.order.id })).status, 400);
+    checked("Preparação e retirada seguem etapas e exigem o código do comprador");
+
+    const preorderResponse = await commerce(storeToken, "product.save", { product: { name: "Livro sob encomenda HTTP", category: "Livros", stock: 0, priceCents: 2699, preorderEnabled: true, preorderRules: "Retirada em sete dias, conforme a edição encomendada.", preorderCapacity: 5, preorderMinQty: 2, preorderMaxQty: 3, preorderLeadDays: 7, preorderDeadline: new Date(Date.now() + 86400000).toISOString() } });
+    assert.equal(preorderResponse.status, 200);
+    const preorderProduct = (await preorderResponse.json()).data.products.find((row: { name: string }) => row.name === "Livro sob encomenda HTTP");
+    const preorderLine = { kind: "product", productId: preorderProduct.id, mode: "preorder", quantity: 2, acceptedRulesVersion: preorderProduct.rulesVersion };
+    assert.equal((await checkoutRequest([{ ...preorderLine, acceptedRulesVersion: 0 }])).status, 400);
+    const preorderCheckout = await checkoutRequest([preorderLine]);
+    assert.equal(preorderCheckout.status, 201);
+    const preorder = await preorderCheckout.json();
+    assert.equal(preorder.order.totalCents, 5398);
+    assert.match(preorder.order.items[0].rulesSnapshot, /sete dias/);
+    assert.equal((await commerce(storeToken, "product.save", { product: { id: preorderProduct.id, preorderRules: "Novas regras." } })).status, 200);
+    assert.match((await (await receiptRequest(preorder.accessToken)).json()).order.items[0].rulesSnapshot, /sete dias/);
+    assert.equal((await commerce(storeToken, "order.cancel", { id: preorder.order.id })).status, 200);
+    assert.equal((await commerce(storeToken, "order.cancel", { id: preorder.order.id })).status, 400);
+    checked("Encomenda exige aceite da versão atual e preserva preço e regras acordados");
+
+    const paidResponse = await activity(adminToken, "event.save", { event: { title: "Retiro exclusivo HTTP", description: "Para membros reconhecidos", location: "Igreja", startAt: activityStart, endAt: activityEnd, capacity: 1, status: "published", visibility: "members", admission: "paid_members", priceCents: 9900 } });
+    assert.equal(paidResponse.status, 200);
+    const paidEvent = (await paidResponse.json()).data.events.find((row: { title: string }) => row.title === "Retiro exclusivo HTTP");
+    const paidLine = { kind: "event", eventId: paidEvent.id, quantity: 1 };
+    assert.equal((await checkoutRequest([paidLine])).status, 400); // Anúncio privado indisponível para visitantes.
+    assert.equal((await checkoutRequest([paidLine], memberToken)).status, 403);
+    assert.equal((await commerce(adminToken, "membership.verify", { id: member.memberId, churchMember: true, entrepreneurVerified: true })).status, 200);
+    const paidCheckout = await checkoutRequest([paidLine], memberToken);
+    assert.equal(paidCheckout.status, 201);
+    const paid = await paidCheckout.json();
+    assert.equal(paid.tickets[0].status, "reserved");
+    assert.equal(paid.order.totalCents, 9900);
+    assert.equal((await commerce(storeToken, "order.update", { id: paid.order.id, status: "confirmed" })).status, 200);
+    const paidConfirmed = await (await receiptRequest(paid.accessToken)).json();
+    assert.equal(paidConfirmed.tickets[0].status, "confirmed");
+    assert.equal((await commerce(adminToken, "membership.verify", { id: member.memberId, churchMember: false, entrepreneurVerified: false })).status, 200);
+    assert.ok(!(await commerce(adminToken, "ticket.checkin", { eventId: paidEvent.id, code: paidConfirmed.tickets[0].confirmationCode })).ok);
+    assert.equal((await commerce(adminToken, "membership.verify", { id: member.memberId, churchMember: true, entrepreneurVerified: true })).status, 200);
+    assert.equal((await commerce(adminToken, "ticket.checkin", { eventId: paidEvent.id, code: paidConfirmed.tickets[0].confirmationCode })).status, 200);
+    checked("Evento exclusivo exige vínculo real, reserva sem cobrança e revalida membresia no check-in");
+
+    const enterpriseResponse = await commerce(memberToken, "enterprise.save", { enterprise: { name: "Padaria HTTP", category: "Alimentação", description: "Pães artesanais", phone: "21999995555", email: "padaria@example.test", website: "https://example.test", instagram: "", neighborhood: "Centro", status: "published" } });
+    assert.equal(enterpriseResponse.status, 200);
+    const enterprise = (await enterpriseResponse.json()).data.ownEnterprises.find((row: { name: string }) => row.name === "Padaria HTTP");
+    const unverifiedDirectory = (await (await get("/api/commerce?view=member", replacementOtherToken)).json()).data;
+    assert.equal(unverifiedDirectory.enterprises.length, 0);
+    assert.equal((await commerce(adminToken, "membership.verify", { id: other.memberId, churchMember: true, entrepreneurVerified: false })).status, 200);
+    const directory = (await (await get("/api/commerce?view=member", replacementOtherToken)).json()).data;
+    assert.ok(directory.enterprises.some((row: { id: string }) => row.id === enterprise.id));
+    assert.equal(directory.enterprises.find((row: { id: string }) => row.id === enterprise.id).ownerId, "");
+    assert.equal((await commerce(replacementOtherToken, "enterprise.save", { enterprise: { id: enterprise.id, name: "Spoof" } })).status, 403);
+    const publicCommerce = await (await get("/api/commerce/public")).text();
+    assert.ok(!publicCommerce.includes("Padaria HTTP"));
+    assert.equal((await get("/empreendedores", memberToken)).status, 200);
+    assert.equal((await commerce(adminToken, "enterprise.archive", { id: enterprise.id })).status, 200);
+    checked("Empreendedor publica imediatamente; somente membros verificados acessam a vitrine");
+    async function hierarchyPerson(name:string,role:string) {
+      const email=`${name.toLowerCase()}@hierarchy.example.test`;
+      const response=await post(adminToken,"member.save",{member:{name,email,roles:[role],approved:true}});
+      assert.equal(response.status,200);
+      const row=(await response.json()).data.members.find((m:{email:string})=>m.email===email);
+      return {id:row.id,token:auth.createSession(row.id)};
+    }
+    const generalCells=await hierarchyPerson("General","cells_general_leader");
+    const coordBlue=await hierarchyPerson("CoordBlue","network_coordinator");
+    const coordRed=await hierarchyPerson("CoordRed","network_coordinator");
+    const localFirst=await hierarchyPerson("LocalFirst","cell_leader");
+    const localSecond=await hierarchyPerson("LocalSecond","cell_leader");
+    const blueNetworkResponse=await post(generalCells.token,"network.save",{network:{name:"Azul HTTP",color:"blue",coordinatorIds:[coordBlue.id]}});
+    assert.equal(blueNetworkResponse.status,200);
+    const blueNetwork=(await blueNetworkResponse.json()).data.networks.find((n:{name:string})=>n.name==="Azul HTTP");
+    const redNetworkResponse=await post(adminToken,"network.save",{network:{name:"Vermelha HTTP",color:"red",coordinatorIds:[coordRed.id]}});
+    const redNetwork=(await redNetworkResponse.json()).data.networks.find((n:{name:string})=>n.name==="Vermelha HTTP");
+    assert.equal((await get("/dashboard/cells",generalCells.token)).status,200);
+    assert.equal((await get("/dashboard/cells",coordBlue.token)).status,200);
+    checked("Liderança geral e coordenação acessam a gestão de células; geral organiza redes");
+    const pairResponse=await post(coordBlue.token,"cell.save",{cell:{name:"Casal HTTP",neighborhood:"Centro",capacity:20,networkId:blueNetwork.id,leaderId:localFirst.id,coLeaderId:localSecond.id}});
+    assert.equal(pairResponse.status,200);
+    const pair=(await pairResponse.json()).data.cells.find((c:{name:string})=>c.name==="Casal HTTP");
+    assert.equal((await post(localSecond.token,"cell.save",{cell:{id:pair.id,schedule:"Sábado 18h"}})).status,200);
+    assert.equal((await post(coordRed.token,"cell.save",{cell:{id:pair.id,name:"Forbidden"}})).status,403);
+    assert.equal((await post(coordBlue.token,"cell.save",{cell:{id:pair.id,networkId:redNetwork.id}})).status,403);
+    assert.equal((await post(localFirst.token,"cell.save",{cell:{id:pair.id,coLeaderId:null}})).status,403);
+    checked("Duas contas lideram a mesma célula; coordenação não altera outra rede nem amplia o próprio acesso");
+    const redData=(await (await get("/api/community",coordRed.token)).json()).data;
+    assert.ok(!redData.cells.some((c:{id:string})=>c.id===pair.id));
+    assert.ok(!redData.members.some((m:{id:string})=>m.id===localFirst.id));
+    const ownData=(await (await get("/api/community?view=member",generalCells.token)).json()).data;
+    assert.equal(ownData.members.length,1);
+    assert.deepEqual(ownData.cellLeadership.managedCellIds,[]);
+    checked("Escopo HTTP respeita a rede e o portal pessoal não herda dados da gestão");
+    assert.equal((await get("/api/landing")).status,401);
+    assert.equal((await get("/api/landing",memberToken)).status,403);
+    assert.equal((await get("/dashboard/landing",adminToken)).status,200);
+    const landing=(await (await get("/api/landing",adminToken)).json()).data;
+    const publish=(token:string,revision:number)=>fetch(base+"/api/landing",{method:"PUT",headers:{Cookie:cookie(token),Origin:base,"Content-Type":"application/json"},body:JSON.stringify({revision,settings:{...landing.settings,aboutTitle:"Apresentação publicada no teste HTTP"}})});
+    assert.equal((await publish(memberToken,landing.revision)).status,403);
+    assert.equal((await publish(adminToken,landing.revision)).status,200);
+    assert.equal((await publish(adminToken,landing.revision)).status,409);
+    assert.ok((await (await get("/")).text()).includes("Apresentação publicada no teste HTTP"));
+    checked("Personalização exige admin, publica na home e rejeita sobrescrita de revisão antiga");
+    const watchPage=await get("/assistir");
+    assert.equal(watchPage.status,200);
+    assert.ok((await watchPage.text()).includes("Últimos cultos"));
+    const latest=(await (await get("/api/landing",adminToken)).json()).data;
+    const liveSettings={...latest.settings,watchUrl:'<iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe>',watchArchive:"Culto de domingo | https://youtu.be/12345678901"};
+    assert.equal((await fetch(base+"/api/landing",{method:"PUT",headers:{Cookie:cookie(adminToken),Origin:base,"Content-Type":"application/json"},body:JSON.stringify({revision:latest.revision,settings:liveSettings})})).status,200);
+    const liveHtml=await (await get("/assistir")).text();
+    assert.ok(liveHtml.includes("https://www.youtube-nocookie.com/embed/abcdefghijk"));
+    assert.ok(liveHtml.includes("Culto de domingo"));
+    assert.ok(liveHtml.includes("https://www.youtube-nocookie.com/embed/12345678901"));
+    checked("Página de transmissão incorpora somente YouTube e lista os cultos publicados pelo admin");
+    const aboutResponse=await get("/sobre");
+    assert.equal(aboutResponse.status,200);
+    const aboutHtml=await aboutResponse.text();
+    assert.ok(aboutHtml.includes("Deivison e Luange"));
+    assert.ok(aboutHtml.includes("2011"));
+    assert.ok(aboutHtml.includes("https://www.youtube-nocookie.com/embed/fX8Hu1Y51Ik?list=PLHNsHZsky_VAcl1DtgghlkS7jhR5Z8hsL"));
+    assert.ok((await (await get("/")).text()).includes("Conheça nossa história"));
+    checked("Sobre possui história e playlist dos fundadores; a home aponta para a página detalhada");
+    console.log(`${checks} verificações HTTP concluídas; banco temporário independente.`);
+  } catch (error) {
+    console.error(logs);
+    throw error;
+  } finally {
+    child.kill();
+    await new Promise<void>(done => child.exitCode !== null ? done() : child.once("exit", () => done()));
+    db.closeDatabase();
+    assert.equal(dirname(resolve(directory)), resolve(tmpdir()));
+    assert.ok(directory.includes("atos29-http-"));
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });

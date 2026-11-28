@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
 
 type KpiCardProps = {
   title: string;
@@ -11,18 +11,14 @@ type KpiCardProps = {
 
 export default function KpiCard({ title, value, helper, icon: Icon }: KpiCardProps) {
   return (
-    <Card className="h-full border-border/70 bg-card/90">
-      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 p-4 sm:p-6">
-        <div className="space-y-2">
-          <CardTitle className="text-sm sm:text-base">{title}</CardTitle>
-          <p className="text-xs text-muted-foreground sm:text-sm">{helper}</p>
+    <Card className="min-w-0 border-border/70 bg-card/90">
+      <CardContent className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 p-4 sm:p-5">
+        <CardTitle className="text-sm font-medium leading-snug text-muted-foreground">{title}</CardTitle>
+        <div className="row-span-2 rounded-xl bg-primary/10 p-2.5 text-primary">
+          <Icon className="h-5 w-5" aria-hidden="true" />
         </div>
-        <div className="rounded-xl bg-primary/10 p-2.5 text-primary sm:p-3">
-          <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
-        </div>
-      </CardHeader>
-      <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
-        <div className="break-words text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{value}</div>
+        <p className="break-words text-3xl font-semibold tracking-tight text-foreground">{value}</p>
+        <p className="col-span-2 mt-1 text-sm leading-relaxed text-muted-foreground">{helper}</p>
       </CardContent>
     </Card>
   );

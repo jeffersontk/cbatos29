@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import type { AppSession } from "@/lib/auth/session";
+import type { CommunityCell, CommunityMember, CommunitySnapshot } from "@/lib/community/types";
+import MemberDashboardClient from "./MemberDashboardClient";
+
+const member: CommunityMember = {
+  id: "member-portal", name: "Pessoa do Portal", email: "conta@exemplo.com", phone: "123456789",
+  birthday: "10 de janeiro", neighborhood: "Centro", status: "Ativo", journeyStep: "Integração",
+  joinedAt: "2026-11-01", ebdClass: "", cell: "Célula cadastrada", ministries: [],
+  approved: true, archived: false, roles: ["member_common"], cellId: "current-cell",
+};
+
+const session: AppSession = {
+  memberId: member.id, name: member.name, email: member.email, roles: member.roles, source: "signup",
+};
+
+const cell: CommunityCell = {
+  id: "current-cell", name: "Célula cadastrada", neighborhood: "Centro", leaders: "Liderança",
+  leaderId: null, schedule: "Segunda às 20h", focus: "Famílias", capacity: 10, archived: false,
+  members: 3, familyCount: 2, vacancies: 5,
+};
+
+const anotherCell = { ...cell, id: "another-cell", name: "Célula solicitada" };
+
+function renderPortal(overrides: Partial<CommunitySnapshot> = {}) {
+  const snapshot: CommunitySnapshot = {
+    members: [member], cells: [cell, anotherCell], family: [], requests: [], expansionRequests: [],
+    profileChanges: [], audit: [], ...overrides,
+  };
+
+  return renderToStaticMarkup(createElement(MemberDashboardClient, { session, snapshot }));
+}
+
+test("a pending cell request preserves the current connection and counts household occupancy", () => {
+  const markup = renderPortal({
+    requests: [{
+      id: "pending-request", memberId: member.id, memberName: member.name, cellId: anotherCell.id,
+      cellName: anotherCell.name, status: "pending", createdAt: "2026-11-23T19:00:00.000Z",
+    }],
+  });
+
+  assert.match(markup, /Vínculo atual[\s\S]*Célula cadastrada/);
+  assert.match(markup, /5 de 10 pessoas/);
+  assert.match(markup, /<button[^>]* disabled=""[^>]*>Solicitação pendente<\/button>/);
+});
+
+test("a newly registered account has immediate access to profile, family and cell requests", () => {
+  const markup = renderPortal({ members: [{ ...member, cellId: null, cell: "" }] });
+
+  assert.match(markup, /Cadastro ativo/);
+  assert.match(markup, /<button(?![^>]* disabled="")[^>]*>Salvar perfil<\/button>/);
+  assert.match(markup, /<button(?![^>]* disabled="")[^>]*>Adicionar familiar<\/button>/);
+  assert.match(markup, /<button(?![^>]* disabled="")[^>]*>Solicitar vínculo<\/button>/);
+  assert.doesNotMatch(markup, /Aguarde a aprovação do cadastro/);
+});
+
+test("the profile starts Google account linking and shows the result", () => {
+  const snapshot: CommunitySnapshot = {
+    members: [member], cells: [cell], family: [], requests: [], expansionRequests: [], profileChanges: [], audit: [],
+  };
+  const props = { session, snapshot, googleLinkResult: "linked" as const };
+  const markup = renderToStaticMarkup(createElement(MemberDashboardClient, props));
+
+  assert.match(markup, /href="\/auth\/google\?mode=link&amp;next=\/member"[^>]*>Conectar conta Google<\/a>/);
+  assert.match(markup, /mesmo e-mail de acesso/);
+  assert.match(markup, /role="status"[^>]*>Conta Google conectada\./);
+});
+
+test("a pending email change shows the requested address alongside the current login", () => {
+  const markup = renderPortal({
+    profileChanges: [{ id: "profile-request", memberId: member.id, memberName: member.name,
+      email: "novo@exemplo.com", status: "pending" }],
+  });
+
+  assert.match(markup, /E-mail de acesso[\s\S]*conta@exemplo\.com/);
+  assert.match(markup, /novo@exemplo\.com[\s\S]*Alteração pendente/);
+});

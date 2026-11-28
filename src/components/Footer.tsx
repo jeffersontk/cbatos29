@@ -1,13 +1,14 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
-import { Calendar, Church, Clock, MapPin } from "lucide-react";
+import { Calendar, Church, Clock, LogIn, MapPin } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { churchProfile } from "@/lib/platform/data";
 
-export default function Footer() {
+export default function Footer({compact=false,footerText}:{compact?:boolean;footerText?:string}) {
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
+  if(compact)return <footer className="border-t bg-background px-4 py-6 text-center text-sm text-muted-foreground sm:px-6"><p>© {new Date().getFullYear()} {footerText??`${churchProfile.name} · ${churchProfile.subtitle}`}</p></footer>;
 
   return (
     <footer className="bg-primary text-primary-foreground">
@@ -23,7 +24,7 @@ export default function Footer() {
                 <p className="text-sm text-primary-foreground/80">{churchProfile.subtitle}</p>
               </div>
             </div>
-            <p className="text-sm text-primary-foreground/80">Uma comunidade que vive o Evangelho no dia a dia.</p>
+            <p className="text-sm text-primary-foreground/80">{churchProfile.mission}</p>
           </div>
 
           <div className="space-y-4">
@@ -47,34 +48,31 @@ export default function Footer() {
           <div className="space-y-4">
             <h4 className="font-semibold">Acessos rapidos</h4>
             <div className="flex flex-col gap-2 text-sm">
-              <Link href="/#sobre" className="transition-opacity hover:opacity-80">
-                Mais do que um lugar, uma familia
+              <Link href="/login" className="transition-opacity hover:opacity-80">
+                Login da plataforma
               </Link>
               <Link href="/calendar" className="transition-opacity hover:opacity-80">
-                Agenda da igreja
+                Calendario da igreja
               </Link>
-              <Link href="/login" className="transition-opacity hover:opacity-80">
-                Area do membro
-              </Link>
+              <span className="text-primary-foreground/70">Solicitacao de acesso disponivel dentro do login</span>
             </div>
           </div>
 
           <div className="space-y-4">
-            <h4 className="font-semibold">Voce e bem-vindo aqui</h4>
+            <h4 className="font-semibold">Plataforma</h4>
             <div className="space-y-3 text-sm text-primary-foreground/85">
-              <p>Independentemente da sua historia, acreditamos que Deus tem algo novo para sua vida.</p>
-              <p>Venha fazer parte dessa familia e caminhar conosco.</p>
+              <p>Acesse seu perfil, acompanhe as atividades e participe da vida da comunidade.</p>
               <div className="flex gap-3">
                 <Button asChild variant="outline" className="border-white/20 bg-white/10 text-white hover:bg-white/20">
-                  <Link href="/#sobre">
-                    <Church className="mr-2 h-4 w-4" />
-                    Conhecer
+                  <Link href="/login">
+                    <LogIn className="mr-2 h-4 w-4" />
+                    Login
                   </Link>
                 </Button>
                 <Button asChild variant="outline" className="border-white/20 bg-white/10 text-white hover:bg-white/20">
                   <Link href="/calendar">
                     <Calendar className="mr-2 h-4 w-4" />
-                    Ver agenda
+                    Agenda
                   </Link>
                 </Button>
               </div>
@@ -92,11 +90,10 @@ export default function Footer() {
 
         <div className="mt-8 border-t border-white/15 pt-6 text-center text-sm text-primary-foreground/80">
           <p>
-            &copy; {new Date().getFullYear()} <Link href="/">CB Atos 29</Link>. Uma comunidade que vive o Evangelho no dia a dia.
+            © {new Date().getFullYear()} <Link href="/">CB Atos 29</Link>. Plataforma institucional e de gestao da igreja.
           </p>
         </div>
       </div>
     </footer>
   );
 }
-

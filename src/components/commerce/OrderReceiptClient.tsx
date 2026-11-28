@@ -1,0 +1,54 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { OrderReceipt as Receipt } from "@/lib/commerce/types";
+import OrderReceipt from "./OrderReceipt";
+
+export default function OrderReceiptClient({ pickupLocation }: { pickupLocation: string }) {
+  const [state, setState] = useState<{ receipt: Receipt } | { error: string } | null>(null);
+
+  useEffect(() => {
+    let active: AbortController | undefined;
+    async function loadReceipt() {
+      active?.abort();
+      const controller = new AbortController();
+      active = controller;
+      const token = new URLSearchParams(location.hash.slice(1)).get("token");
+      if (!token) {
+        setState({ error: "Abra o link de acompanhamento que apareceu na confirmação do pedido." });
+        return;
+      }
+
+      setState(null);
+      try {
+        const response = await fetch("/api/commerce/receipt", {
+          headers: { "X-Order-Token": token },
+          cache: "no-store",
+          referrerPolicy: "no-referrer",
+          signal: controller.signal,
+        });
+        const result = await response.json() as Partial<Receipt> & { error?: string };
+        if (!response.ok || !result.order || !Array.isArray(result.tickets)) {
+          throw new Error(result.error || "Não foi possível localizar esse pedido.");
+        }
+        if (!controller.signal.aborted) setState({ receipt: { order: result.order, tickets: result.tickets } });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setState({ error: error instanceof Error && !(error instanceof TypeError || error instanceof SyntaxError)
+          ? error.message
+          : "Não foi possível consultar o pedido. Atualize a página para tentar novamente." });
+      }
+    }
+    void loadReceipt();
+    window.addEventListener("hashchange", loadReceipt);
+    return () => {
+      active?.abort();
+      window.removeEventListener("hashchange", loadReceipt);
+    };
+  }, []);
+
+  if (!state) return <p role="status" className="text-sm text-muted-foreground">Carregando pedido…</p>;
+  if ("error" in state) return <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{state.error}</p>;
+
+  return <OrderReceipt {...state.receipt} pickupLocation={pickupLocation} />;
+}

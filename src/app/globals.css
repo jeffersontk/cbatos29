@@ -2,6 +2,121 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Glass surfaces stay scoped to the public landing and login. Solid defaults
+   preserve contrast in browsers without backdrop-filter. */
+.history-page {
+  overflow-wrap: anywhere;
+  background-image: radial-gradient(ellipse at 0 35%, hsl(var(--primary) / .12), transparent 55%), radial-gradient(ellipse at 100% 80%, rgba(190, 206, 235, .35), transparent 50%);
+}
+.history-glass {
+  border: 1px solid rgba(255, 255, 255, .95);
+  background: rgba(255, 255, 255, .9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 16px 48px rgba(25, 45, 80, .07);
+}
+.glass-site-nav {
+  background: rgba(9, 13, 22, .82);
+  border-bottom-color: rgba(255, 255, 255, .18);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, .12);
+}
+.glass-hero-content {
+  max-width: 54rem;
+  padding: clamp(1.25rem, 4vw, 2.75rem);
+  border: 1px solid rgba(255, 255, 255, .24);
+  border-radius: 1.75rem;
+  background: rgba(12, 18, 30, .76);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 24px 70px rgba(0, 0, 0, .2);
+  overflow-wrap: anywhere;
+}
+.landing-glass #sobre,
+.landing-glass #eventos,
+.landing-glass #doacao {
+  background-color: #f3f6fb;
+  background-image: radial-gradient(ellipse at 5% 15%, hsl(var(--primary) / .13), transparent 55%), radial-gradient(ellipse at 95% 80%, rgba(190, 206, 235, .35), transparent 55%);
+}
+.landing-glass .glass-about-copy,
+.landing-glass #eventos article,
+.landing-glass #doacao > div > div:last-child {
+  border: 1px solid rgba(255, 255, 255, .95);
+  background-color: rgba(255, 255, 255, .88);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 16px 48px rgba(25, 45, 80, .07);
+}
+.landing-glass .glass-about-copy { padding: clamp(1.5rem, 4vw, 3rem); border-radius: .5rem; }
+.landing-glass #sobre > div > div:first-child { border: 1px solid rgba(255, 255, 255, .8); box-shadow: 0 20px 60px rgba(25, 45, 80, .13); }
+.landing-glass #assistir {
+  background-image: radial-gradient(ellipse at 90% 10%, hsl(var(--primary) / .45), transparent 65%);
+}
+.landing-glass #assistir > div {
+  padding: clamp(1.5rem, 4vw, 3rem);
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 1.75rem;
+  background-color: rgba(255, 255, 255, .07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+.auth-glass-overlay {
+  background: linear-gradient(120deg, rgba(9, 18, 36, .65), rgba(14, 35, 70, .48)), radial-gradient(ellipse at 85% 20%, rgba(140, 172, 230, .5), transparent 70%);
+}
+.auth-glass .glass-photo-frame {
+  border: 1px solid rgba(255, 255, 255, .3);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .2);
+}
+.auth-glass .glass-auth-card {
+  --foreground: 0 0% 100%;
+  --card-foreground: 0 0% 100%;
+  --muted-foreground: 215 25% 82%;
+  --border: 215 20% 40%;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, .3);
+  border-radius: 1.75rem;
+  background-color: rgba(13, 23, 42, .92);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 24px 80px rgba(0, 0, 0, .25);
+}
+.auth-glass .glass-auth-card input {
+  color: #fff;
+  background-color: rgba(255, 255, 255, .1);
+  border-color: rgba(255, 255, 255, .28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.auth-glass .glass-auth-card input:focus-visible { border-color: #b4d2ff; outline: 2px solid #b4d2ff; outline-offset: 2px; }
+.auth-glass .glass-auth-card input::placeholder { color: rgba(255, 255, 255, .65); }
+.auth-glass .glass-auth-card input:-webkit-autofill { -webkit-text-fill-color: #fff; -webkit-box-shadow: 0 0 0 1000px #293750 inset; caret-color: #fff; }
+.auth-glass .glass-auth-card .bg-background,
+.auth-glass .glass-auth-card .bg-secondary { background-color: rgba(255, 255, 255, .1); color: #fff; }
+.auth-glass .glass-auth-card a.text-primary { color: #c5dcff; }
+.auth-glass .glass-auth-card [role="alert"] { color: #ffd0d6; background-color: rgba(110, 12, 28, .45); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .history-glass { background-color: rgba(255, 255, 255, .68); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+  .glass-site-nav { background-color: rgba(9, 13, 22, .6); }
+  .glass-hero-content { background-color: rgba(12, 18, 30, .43); }
+  .glass-site-nav, .glass-hero-content, .landing-glass .glass-about-copy,
+  .landing-glass #eventos article, .landing-glass #doacao > div > div:last-child,
+  .landing-glass #assistir > div, .auth-glass .glass-auth-card {
+    -webkit-backdrop-filter: blur(18px) saturate(130%);
+    backdrop-filter: blur(18px) saturate(130%);
+  }
+  .landing-glass .glass-about-copy, .landing-glass #eventos article,
+  .landing-glass #doacao > div > div:last-child { background-color: rgba(255, 255, 255, .66); }
+  .landing-glass .glass-about-copy { background-color: rgba(255, 255, 255, .94); }
+  .auth-glass .glass-auth-card { background-color: rgba(13, 23, 42, .48); -webkit-backdrop-filter: blur(24px) saturate(135%); backdrop-filter: blur(24px) saturate(135%); }
+}
+@media (max-width: 639px) {
+  .glass-hero-content { border-radius: 1.25rem; }
+  .glass-site-nav, .glass-hero-content, .auth-glass .glass-auth-card {
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .history-glass { background-color: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .glass-site-nav, .glass-hero-content { background-color: #101826; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .landing-glass .glass-about-copy, .landing-glass #eventos article,
+  .landing-glass #doacao > div > div:last-child, .auth-glass .glass-auth-card {
+    background-color: #fff; backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+  .auth-glass .glass-auth-card { background-color: #101a2c; }
+}
+
 @layer base {
   :root {
     --background: 210 20% 98%;
@@ -33,10 +148,15 @@
 
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
   }
 
   body {
     @apply bg-background font-sans text-foreground;
+  }
+
+  fieldset {
+    min-width: 0;
   }
 
   h1,
@@ -50,6 +170,16 @@
 }
 
 @layer utilities {
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 1rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+  }
+
   .text-balance {
     text-wrap: balance;
   }

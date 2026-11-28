@@ -3,7 +3,10 @@ export type AppUserRole =
   | "ministry_leader"
   | "ministry_subleader"
   | "cell_leader"
+  | "cells_general_leader"
+  | "network_coordinator"
   | "ebd_teacher"
+  | "store_manager"
   | "member_common";
 
 export type SessionSource = "imported" | "signup" | "staff";
@@ -16,55 +19,42 @@ export interface AppSession {
   source: SessionSource;
 }
 
-export interface PreviewAccessAccount {
-  id: string;
-  name: string;
-  email: string;
-  password: string;
-  roles: AppUserRole[];
-  memberId?: string;
-}
-
 export const AUTH_COOKIE_NAME = "cb_atos29_session";
 
 export const managementRoles: AppUserRole[] = [
+  "cells_general_leader", "network_coordinator",
   "admin",
   "ministry_leader",
   "ministry_subleader",
   "cell_leader",
   "ebd_teacher",
+  "store_manager",
 ];
 
 const rolePriority: AppUserRole[] = [
   "admin",
+  "cells_general_leader", "network_coordinator",
   "ministry_leader",
   "cell_leader",
   "ebd_teacher",
   "ministry_subleader",
+  "store_manager",
   "member_common",
 ];
 
 const dashboardRouteRules: Array<{ prefix: string; roles: AppUserRole[] }> = [
+  { prefix: "/dashboard/landing", roles: ["admin"] },
   { prefix: "/dashboard/finance", roles: ["admin"] },
   { prefix: "/dashboard/communication", roles: ["admin", "ministry_leader", "ministry_subleader"] },
-  { prefix: "/dashboard/store", roles: ["admin", "ministry_leader", "ministry_subleader"] },
+  { prefix: "/dashboard/store", roles: ["admin", "store_manager"] },
+  { prefix: "/dashboard/entrepreneurs", roles: ["admin"] },
   { prefix: "/dashboard/ministries", roles: ["admin", "ministry_leader", "ministry_subleader"] },
-  { prefix: "/dashboard/members", roles: ["admin", "ministry_leader", "ministry_subleader", "cell_leader"] },
+  { prefix: "/dashboard/members", roles: ["admin", "ministry_leader", "ministry_subleader", "cell_leader", "cells_general_leader", "network_coordinator"] },
   { prefix: "/dashboard/ebd", roles: ["admin", "ebd_teacher"] },
-  { prefix: "/dashboard/events", roles: ["admin", "ministry_leader", "ministry_subleader", "cell_leader", "ebd_teacher"] },
-  { prefix: "/dashboard/cells", roles: ["admin", "cell_leader"] },
+  { prefix: "/dashboard/events", roles: ["admin", "ministry_leader", "ministry_subleader", "cell_leader", "ebd_teacher", "cells_general_leader", "network_coordinator"] },
+  { prefix: "/dashboard/cells", roles: ["admin", "cell_leader", "cells_general_leader", "network_coordinator"] },
   { prefix: "/dashboard/calendar", roles: managementRoles },
   { prefix: "/dashboard", roles: managementRoles },
-];
-
-export const previewAccessAccounts: PreviewAccessAccount[] = [
-  {
-    id: "staff-001",
-    name: "Equipe da Igreja",
-    email: "equipe@cbatos29.local",
-    password: "atos29-equipe",
-    roles: ["admin"],
-  },
 ];
 
 export function normalizeRoles(roles: AppUserRole[]) {
@@ -127,7 +117,7 @@ export function hasMemberPortalAccess(session: AppSession | null) {
     return false;
   }
 
-  return session.source === "signup" || session.roles.includes("member_common");
+  return Boolean(session.memberId);
 }
 
 export function getPrimaryRole(roles: AppUserRole[]) {
@@ -136,6 +126,10 @@ export function getPrimaryRole(roles: AppUserRole[]) {
 
 export function getRoleLabel(role: AppUserRole) {
   switch (role) {
+    case "cells_general_leader": return "Liderança geral das células";
+    case "network_coordinator": return "Coordenação de rede";
+    case "store_manager":
+      return "Responsável pela loja";
     case "admin":
       return "Admin";
     case "ministry_leader":
@@ -176,7 +170,10 @@ export function getDefaultRedirectForSession(session: AppSession) {
 }
 
 export function sanitizeRedirectPath(path: FormDataEntryValue | string | null | undefined, fallback: string) {
-  if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//")) {
+  if (typeof path !== "string") return fallback;
+  let decoded: string;
+  try { decoded = decodeURIComponent(path); } catch { return fallback; }
+  if (!decoded.startsWith("/") || decoded.startsWith("//") || /[\\\x00-\x1f\x7f]/.test(decoded)) {
     return fallback;
   }
 

@@ -1,4 +1,6 @@
+"use client";
 import type { ReactNode } from "react";
+import PaginatedList from "@/components/common/PaginatedList";
 
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -13,58 +15,60 @@ interface DataTableProps<T> {
   columns: Column<T>[];
   data: T[];
   emptyMessage?: string;
+  resetKey?:string;
+  paginationLabel?:string;
 }
 
 export default function DataTable<T>({
   columns,
   data,
   emptyMessage = "Nenhum registro encontrado.",
+  resetKey,
+  paginationLabel="Registros",
 }: DataTableProps<T>) {
   return (
-    <Card className="overflow-hidden border-border/70">
-      {data.length === 0 ? (
-        <div className="px-4 py-8 text-center text-sm text-muted-foreground sm:px-6">{emptyMessage}</div>
-      ) : (
-        <>
-          <div className="divide-y md:hidden">
-            {data.map((row, rowIndex) => (
-              <div key={rowIndex} className="space-y-4 p-4">
-                {columns.map((column, colIndex) => (
-                  <div key={colIndex} className="space-y-1">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{column.header}</p>
-                    <div>{column.cell(row)}</div>
-                  </div>
-                ))}
-              </div>
+    <PaginatedList items={data} label={paginationLabel} resetKey={resetKey}>{pageData=><>
+      <div className="space-y-3 md:hidden">
+        {data.length === 0 ? <Card className="p-5 text-center text-sm text-muted-foreground">{emptyMessage}</Card> :
+          <ul className="space-y-3" aria-label="Cadastros encontrados">{pageData.map((row, rowIndex) => <li key={rowIndex}>
+            <Card className="p-4"><dl className="space-y-3">{columns.map((column, index) => <div key={index} className="min-w-0 space-y-1 break-words">
+              <dt className="text-xs font-medium text-muted-foreground">{column.header}</dt>
+              <dd className="text-sm [&>button]:w-full">{column.cell(row)}</dd>
+            </div>)}</dl></Card>
+          </li>)}</ul>}
+      </div>
+    <Card className="hidden min-w-0 md:block">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {columns.map((column, index) => (
+              <TableHead key={index} className={column.className}>
+                {column.header}
+              </TableHead>
             ))}
-          </div>
-
-          <div className="hidden md:block">
-            <Table className="min-w-[720px]">
-              <TableHeader>
-                <TableRow>
-                  {columns.map((column, index) => (
-                    <TableHead key={index} className={column.className}>
-                      {column.header}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.map((row, rowIndex) => (
-                  <TableRow key={rowIndex}>
-                    {columns.map((column, colIndex) => (
-                      <TableCell key={colIndex} className={column.className}>
-                        {column.cell(row)}
-                      </TableCell>
-                    ))}
-                  </TableRow>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {data.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={columns.length} className="py-8 text-center text-muted-foreground">
+                {emptyMessage}
+              </TableCell>
+            </TableRow>
+          ) : (
+            pageData.map((row, rowIndex) => (
+              <TableRow key={rowIndex}>
+                {columns.map((column, colIndex) => (
+                  <TableCell key={colIndex} className={column.className}>
+                    {column.cell(row)}
+                  </TableCell>
                 ))}
-              </TableBody>
-            </Table>
-          </div>
-        </>
-      )}
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
     </Card>
+    </>}</PaginatedList>
   );
 }

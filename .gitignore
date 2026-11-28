@@ -23,7 +23,6 @@
 # misc
 .DS_Store
 *.pem
-/storage/
 
 # debug
 npm-debug.log*
@@ -40,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Persistent local data, secrets and mail outbox
+/data/
+/backups/
+/.test-data/
+!.env.example
