@@ -23,5 +23,7 @@ test("list renders only the visible slice and labels navigation independently",(
   const html=renderToStaticMarkup(createElement(PaginatedList<{id:string;name:string}>,{items,label:"Pessoas",children:page=>createElement("ul",null,...page.map(item=>createElement("li",{key:item.id},item.name)))}));
   assert.ok(html.includes("Person 010"));assert.ok(!html.includes("Person 011"));
   assert.match(html,/1–10 de 20/);assert.match(html,/Página 1 de 2/);
-  assert.match(html,/Próxima página de Pessoas/);
+  assert.equal((html.match(/Próxima página de Pessoas/g)||[]).length,1);
+  assert.equal((html.match(/<nav /g)||[]).length,1);
+  assert.doesNotMatch(html,/paginação superior/);
 });

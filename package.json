@@ -12,8 +12,10 @@
     "test:smoke": "node --import tsx scripts/smoke.ts",
     "db:bootstrap": "node --env-file-if-exists=.env.local --import tsx scripts/bootstrap.ts",
     "db:seed": "node --env-file-if-exists=.env.local --import tsx scripts/seed.ts",
+    "db:test-accounts": "node --env-file-if-exists=.env.local --import tsx scripts/test-accounts.ts",
     "db:backup": "node --env-file-if-exists=.env.local --import tsx scripts/backup.ts",
-    "mail:list": "node --env-file-if-exists=.env.local --import tsx scripts/mail-list.ts"
+    "mail:list": "node --env-file-if-exists=.env.local --import tsx scripts/mail-list.ts",
+    "db:seed-commerce": "node --env-file-if-exists=.env.local --import tsx scripts/seed-commerce.ts"
   },
   "engines": {
     "node": ">=24.12.0 <25"

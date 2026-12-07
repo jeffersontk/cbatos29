@@ -1,3 +1,4 @@
+import { seedCommerceDemo } from "../scripts/lib/commerce-demo-seed";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
@@ -315,4 +316,57 @@ test("commerce requires the live opaque credential even when a caller supplies a
   );
   assert.throws(() => view(fake), { status: 401 });
   assert.throws(() => checkout(fake, cart(stock(product().id))), { status: 401 });
+});
+
+
+test("business comments require church membership, obey publication visibility and preserve authorship", () => {
+  act(admin,"membership.verify",{id:"Person",churchMember:true,entrepreneurVerified:true});
+  const saved=act(member,"enterprise.save",{enterprise:{name:"Negócio de teste",category:"Serviços",description:"Descrição",phone:"21999998888",neighborhood:"Centro",status:"published"}},"member");
+  const business=saved.data.ownEnterprises[0];
+  assert.throws(()=>act(leader,"enterprise.comment",{enterpriseId:business.id,body:"Não autorizado"}));
+  act(admin,"membership.verify",{id:"Leader",churchMember:true,entrepreneurVerified:false});
+  const result=act(leader,"enterprise.comment",{enterpriseId:business.id,body:"Atendimento excelente"},"member");
+  const comment=result.data.enterpriseComments![0];
+  assert.equal(comment.authorName,"Leader");
+  assert.equal(comment.canDelete,true);
+  assert.equal(view(member,"member").enterpriseComments![0].canDelete,false);
+  assert.equal(catalog().enterpriseComments!.length,0);
+  assert.throws(()=>act(member,"enterprise.comment.remove",{id:comment.id}));
+  assert.throws(()=>act(leader,"enterprise.comment",{enterpriseId:business.id,body:" "}));
+  assert.throws(()=>act(leader,"enterprise.comment",{enterpriseId:business.id,body:"x".repeat(1001)}));
+  act(member,"enterprise.save",{enterprise:{id:business.id,status:"draft"}});
+  assert.equal(view(leader,"member").enterpriseComments!.length,0);
+  assert.throws(()=>act(leader,"enterprise.comment",{enterpriseId:business.id,body:"Oculto"}));
+  act(member,"enterprise.save",{enterprise:{id:business.id,status:"published"}});
+  act(leader,"enterprise.comment.remove",{id:comment.id});
+  assert.equal(view(member,"member").enterpriseComments!.length,0);
+});
+
+test('membro solicita empreendedor e somente administração aprova antes de publicar', () => {
+  run("UPDATE members SET churchMember=1 WHERE id='Person'");
+  const requested=act(member,'entrepreneur.request',{}).data;
+  assert.equal(requested.viewer?.entrepreneurRequestStatus,'pending');
+  act(member,'entrepreneur.request',{});
+  assert.equal(view(admin).entrepreneurRequests?.length,1);
+  assert.equal(view(member).entrepreneurRequests?.length,0);
+  assert.equal(catalog().entrepreneurRequests?.length,0);
+  assert.throws(()=>act(member,'entrepreneur.review',{id:'Person',decision:'approved'}));
+  assert.throws(()=>act(member,'enterprise.save',{enterprise:{name:'Teste'}}));
+  act(admin,'entrepreneur.review',{id:'Person',decision:'rejected'});
+  assert.equal(view(member).viewer?.entrepreneurVerified,false);
+  act(member,'entrepreneur.request',{});
+  act(admin,'entrepreneur.review',{id:'Person',decision:'approved'});
+  assert.equal(view(member).viewer?.entrepreneurVerified,true);
+  assert.equal(view(admin).entrepreneurRequests?.length,0);
+  assert.equal(act(member,'enterprise.save',{enterprise:{name:'Negócio aprovado'}}).data.ownEnterprises.length,1);
+  assert.throws(()=>act(leader,'entrepreneur.request',{}));
+});
+
+test('seed comercial preserva registros, inclui fotos e não duplica dados',()=>{
+  assert.deepEqual(seedCommerceDemo(),{businesses:6,products:6,events:6});
+  assert.deepEqual(seedCommerceDemo(),{businesses:0,products:0,events:0});
+  assert.equal(view(admin).enterprises.length,6);
+  assert.ok(view(admin).enterprises.every(item=>item.imageUrl?.startsWith('/demo/')));
+  assert.equal(catalog().products.length,6);
+  assert.ok(catalog().events.every(item=>item.imageUrl?.startsWith('/demo/')));
 });

@@ -3,12 +3,12 @@
 import PaginatedList from "@/components/common/PaginatedList";
 
 import { useState } from "react";
-import { LockKeyhole, Plus, RefreshCw } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { CommerceFeedback, useCommerceData } from "@/components/commerce/CommerceControls";
 import EnterpriseCard from "@/components/commerce/EnterpriseCard";
 import EnterpriseForm from "@/components/commerce/EnterpriseForm";
-import EntrepreneurDirectory from "@/components/commerce/EntrepreneurDirectory";
+
 import { Button } from "@/components/ui/button";
 import type { CommerceSnapshot, Enterprise } from "@/lib/commerce/types";
 
@@ -34,29 +34,25 @@ export default function EntrepreneurPortalClient({ initialData }: { initialData:
 
   return (
     <div className="space-y-10">
-      {churchMember ? <EntrepreneurDirectory enterprises={data.enterprises} /> : (
-        <section aria-labelledby="business-access" className="flex items-start gap-4 rounded-2xl border bg-card p-5">
-          <LockKeyhole aria-hidden="true" className="mt-1 h-5 w-5 shrink-0 text-primary" />
-          <div className="space-y-2">
-            <h2 id="business-access" className="text-lg font-semibold">Vitrine exclusiva para membros da igreja</h2>
-            <p className="text-sm text-muted-foreground">O cadastro na plataforma dá acesso à sua conta. Para consultar a vitrine, a administração precisa reconhecer seu vínculo com a igreja.</p>
-          </div>
-        </section>
-      )}
-
       <section id="meus-negocios" aria-labelledby="own-businesses" className="scroll-mt-24 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <h2 id="own-businesses" className="text-2xl font-semibold tracking-tight">Meus negócios</h2>
             {canEdit && <p className="text-sm text-muted-foreground">Com a verificação de empreendedor ativa, seus anúncios entram na vitrine assim que você os publica.</p>}
-            {churchMember && !canEdit && <p className="text-sm text-muted-foreground">Para cadastrar, editar e publicar negócios, solicite à administração a verificação como empreendedor.</p>}
+            {churchMember && !canEdit && <p className="text-sm text-muted-foreground">Solicite sua aprovação como empreendedor para cadastrar e publicar seus negócios.</p>}
             {!canEdit && ownEnterprises.some(enterprise => enterprise.status === "published") && <p className="text-sm text-muted-foreground">Suas publicações ficam ocultas na vitrine até que seu vínculo com a igreja e sua verificação como empreendedor estejam ativos.</p>}
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void manager.refresh()}><RefreshCw aria-hidden="true" className="h-4 w-4" />Atualizar</Button>
+
             {canEdit && <Button type="button" size="sm" disabled={busy || isEditing} onClick={() => setEditing({})}><Plus aria-hidden="true" className="h-4 w-4" />Novo negócio</Button>}
           </div>
         </div>
+        {churchMember && !canEdit && <div className="glass-panel space-y-3 rounded-xl border p-4">
+          {data.viewer?.entrepreneurRequestStatus === "pending" ? <p role="status">Sua solicitação está aguardando aprovação da administração.</p> : <>
+            {data.viewer?.entrepreneurRequestStatus === "rejected" && <p className="text-sm text-muted-foreground">Sua solicitação anterior não foi aprovada. Você pode solicitar novamente.</p>}
+            <Button disabled={busy} onClick={() => void manager.run("entrepreneur.request", {})}>Sou empreendedor</Button>
+          </>}
+        </div>}
         <CommerceFeedback busy={busy} feedback={feedback} />
         {isEditing && <EnterpriseForm key={editId ?? "new"} enterprise={ownEnterprises.find(enterprise => enterprise.id === editId)} busy={busy} onSave={save} onCancel={() => setEditing(null)} />}
         {!ownEnterprises.length && !isEditing && <p className="rounded-2xl border border-dashed p-5 text-sm text-muted-foreground">Você ainda não cadastrou um negócio.</p>}

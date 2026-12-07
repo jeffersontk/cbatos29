@@ -2,8 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Glass surfaces stay scoped to the public landing and login. Solid defaults
-   preserve contrast in browsers without backdrop-filter. */
+/* Shared glass surfaces; solid fallbacks preserve readability without blur support. */
 .history-page {
   overflow-wrap: anywhere;
   background-image: radial-gradient(ellipse at 0 35%, hsl(var(--primary) / .12), transparent 55%), radial-gradient(ellipse at 100% 80%, rgba(190, 206, 235, .35), transparent 50%);
@@ -211,5 +210,113 @@
   .scrollbar-none {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+}
+
+
+/* System-wide surface tokens. Text and focus rings keep their semantic colors. */
+.glass-app-background {
+  background-color: hsl(var(--background));
+  background-image: radial-gradient(ellipse at 0% 0%, hsl(var(--primary) / .13), transparent 55%), radial-gradient(ellipse at 100% 65%, hsl(var(--primary) / .07), transparent 55%);
+  background-attachment: fixed;
+}
+.glass-panel {
+  background-color: hsl(var(--card) / .96);
+  border-color: hsl(var(--border) / .75);
+  box-shadow: inset 0 1px 0 hsl(var(--background) / .85), 0 8px 30px hsl(var(--primary) / .055);
+}
+.glass-overlay { background-color: hsl(var(--popover) / .98); }
+.glass-field,
+.glass-app-background :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+  background-color: hsl(var(--background) / .8);
+}
+.glass-app-background :is(article, li).border {
+  background-color: hsl(var(--card) / .55);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-panel { background-color: hsl(var(--card) / .76); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  .glass-overlay { background-color: hsl(var(--popover) / .92); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+  .glass-field { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+}
+@media (max-width: 640px) {
+  .glass-app-background { background-attachment: scroll; }
+  .glass-panel { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-panel { background-color: hsl(var(--card)); }
+  .glass-overlay { background-color: hsl(var(--popover)); }
+  .glass-field { background-color: hsl(var(--background)); }
+  .glass-panel, .glass-overlay, .glass-field { backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
+
+/* Shared abstract canvas for the dark glass theme. */
+:root {
+  color-scheme: dark;
+  --background: 222 42% 9%; --foreground: 215 35% 96%;
+  --card: 220 35% 14%; --card-foreground: 215 35% 96%;
+  --popover: 220 35% 13%; --popover-foreground: 215 35% 96%;
+  --primary: 213 95% 76%; --primary-foreground: 222 55% 13%;
+  --secondary: 218 28% 23%; --secondary-foreground: 215 35% 96%;
+  --muted: 218 26% 20%; --muted-foreground: 215 23% 78%;
+  --accent: 215 42% 29%; --accent-foreground: 0 0% 100%;
+  --border: 215 23% 36%; --input: 215 23% 40%; --ring: 213 95% 76%;
+}
+body.system-glass { position: relative; isolation: isolate; background: #09111f; }
+body.system-glass::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(ellipse at 5% 10%, rgba(51,105,191,.24), transparent 55%), radial-gradient(ellipse at 95% 45%, rgba(88,72,165,.18), transparent 55%), radial-gradient(ellipse at 45% 100%, rgba(24,113,131,.15), transparent 60%), linear-gradient(135deg, #09111f, #111c30);
+}
+.glass-app-background { background: transparent; }
+.glass-panel {
+  border-color: rgba(220,232,255,.22);
+  background-color: rgba(23,35,56,.7);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 16px 50px rgba(0,0,0,.15);
+  backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+}
+.glass-overlay { background-color: rgba(18,29,49,.94); border-color: rgba(220,232,255,.22); }
+.glass-site-nav { background-color: rgba(8,15,28,.74); }
+.glass-field, .glass-app-background :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) { background-color: rgba(12,23,42,.58); border-color: rgba(220,232,255,.26); color: hsl(var(--foreground)); }
+.system-glass option { background: #142139; color: #f2f6ff; }
+.system-glass .history-page,
+.system-glass .landing-glass :is(#sobre,#eventos,#doacao) { background-color: transparent; background-image: none; }
+.system-glass .history-glass,
+.system-glass .landing-glass .glass-about-copy,
+.system-glass .landing-glass #eventos article,
+.system-glass .landing-glass #doacao > div > div:last-child {
+  background-color: rgba(23,35,56,.72); border-color: rgba(220,232,255,.22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 16px 48px rgba(0,0,0,.15);
+  backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-panel, .history-glass { background-color: #172338; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .glass-overlay { background-color: #121d31; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
+.system-glass .landing-glass #doacao { background-color: #101827; }
+
+/* These landing sections use a light canvas, including their glass surfaces. */
+.system-glass .landing-glass :is(#sobre, #eventos) {
+  color-scheme: light;
+  --background: 210 33% 98%; --foreground: 222 35% 15%;
+  --card: 0 0% 100%; --card-foreground: 222 35% 15%;
+  --muted: 214 25% 94%; --muted-foreground: 218 17% 36%;
+  --primary: 218 80% 34%; --primary-foreground: 0 0% 100%;
+  --border: 216 25% 82%;
+  background-color: #f7f9fc;
+  background-image: radial-gradient(ellipse at 0% 0%, rgba(204,222,249,.35), transparent 65%);
+  color: hsl(var(--foreground));
+}
+.system-glass .landing-glass #sobre .glass-about-copy,
+.system-glass .landing-glass #eventos :is(article, .glass-panel) {
+  background-color: rgba(255,255,255,.94);
+  border-color: hsl(var(--border));
+  box-shadow: inset 0 1px 0 #fff, 0 16px 48px rgba(26,47,79,.08);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .system-glass .landing-glass #sobre .glass-about-copy,
+  .system-glass .landing-glass #eventos :is(article, .glass-panel) {
+    background-color: #fff;
+    backdrop-filter: none; -webkit-backdrop-filter: none;
   }
 }

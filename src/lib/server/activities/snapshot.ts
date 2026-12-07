@@ -11,13 +11,16 @@ import type {
   ManualCalendarEntry,
   MinistryInterestRecord,
   MinistryRecord,
+  MinistryGroup,
+  MinistryGroupMember,
   MinistryVolunteer,
   ServingAssignmentRecord,
 } from "../../activities/types";
 import { all, one } from "../db";
 import type { Actor } from "../records";
 import { deriveCalendar, resolveRange, type ActivityRange } from "./calendar";
-import { eventManager, hasRole, leader, teacher } from "./shared";
+import { generalMinistryManager, ministryPeopleManager, ministryScheduleManager, groupScheduleManager } from "./ministry-access";
+import { eventManager, hasRole, teacher } from "./shared";
 
 export function activitySnapshot(actor?: Actor, view?: "member", range?: ActivityRange): ActivitySnapshot {
   const bounds = resolveRange(range),
@@ -37,13 +40,13 @@ export function activitySnapshot(actor?: Actor, view?: "member", range?: Activit
     id,
   );
   const ministryRows = all<Omit<MinistryRecord, "openRoles"> & { openRoles: string }>(
-    `SELECT m.*,l.name leaderName,
+    `SELECT m.*,l.name leaderName,coalesce(sl.name,'') subLeaderName,
     (SELECT count(*) FROM ministry_volunteers v WHERE v.ministryId=m.id AND v.active=1) volunteers
-    FROM act_ministries m JOIN members l ON l.id=m.leaderId WHERE m.archived=0 OR ? OR m.leaderId=? OR
+    FROM act_ministries m JOIN members l ON l.id=m.leaderId LEFT JOIN members sl ON sl.id=m.subLeaderId WHERE m.archived=0 OR ? OR m.leaderId=? OR
       EXISTS(SELECT 1 FROM ministry_assignments a WHERE a.ministryId=m.id AND a.memberId=?) OR
       EXISTS(SELECT 1 FROM ministry_interests i WHERE i.ministryId=m.id AND i.memberId=?) OR
       EXISTS(SELECT 1 FROM ministry_volunteers v WHERE v.ministryId=m.id AND v.memberId=?) ORDER BY m.name`,
-    Number(admin),
+    Number(actor && !view && generalMinistryManager(actor)),
     actor && !view && hasRole(actor, ["ministry_leader", "ministry_subleader"]) ? actor.id : "",
     id,
     id,
@@ -53,8 +56,14 @@ export function activitySnapshot(actor?: Actor, view?: "member", range?: Activit
     classRows.filter((c) => actor && !view && teacher(actor, c.teacherId)).map((c) => c.id),
   );
   const ownedMinistries = JSON.stringify(
-    ministryRows.filter((m) => actor && !view && leader(actor, m.leaderId)).map((m) => m.id),
+    ministryRows.filter((m) => actor && !view && ministryPeopleManager(actor, m)).map((m) => m.id),
   );
+  const scheduleMinistries = new Set(ministryRows.filter(m=>actor && !view && (generalMinistryManager(actor)||ministryScheduleManager(actor,m))).map(m=>m.id));
+  const groupRows=all<MinistryGroup>("SELECT g.*,p.name leaderName FROM ministry_groups g JOIN members p ON p.id=g.leaderId");
+  const managedGroups=new Set(groupRows.filter(g=>actor && !view && groupScheduleManager(actor,g.id)).map(g=>g.id));
+  const groupMembers=all<MinistryGroupMember>("SELECT gm.*,p.name memberName FROM ministry_group_members gm JOIN members p ON p.id=gm.memberId");
+  const ministryGroups=actor ? groupRows.filter(g=>scheduleMinistries.has(g.ministryId)||managedGroups.has(g.id)||g.leaderId===id||groupMembers.some(gm=>gm.groupId===g.id&&gm.memberId===id)).map(g=>({...g,archived:Boolean(g.archived),canManageSchedule:!g.archived&&(scheduleMinistries.has(g.ministryId)||managedGroups.has(g.id))})) : [];
+  const ministryGroupMembers=actor ? groupMembers.filter(gm=>gm.memberId===id || managedGroups.has(gm.groupId)||ministryGroups.some(g=>g.id===gm.groupId&&scheduleMinistries.has(g.ministryId))) : [];
   const visibleClasses = JSON.stringify(classRows.map((c) => c.id));
   const enrollments = actor
     ? all<EbdEnrollment>(
@@ -109,17 +118,19 @@ export function activitySnapshot(actor?: Actor, view?: "member", range?: Activit
   const volunteers = actor
     ? all<MinistryVolunteer>(
         `SELECT v.*,m.name memberName FROM ministry_volunteers v JOIN members m ON m.id=v.memberId
-    WHERE v.memberId=? OR v.ministryId IN (SELECT value FROM json_each(?)) ORDER BY m.name`,
+    WHERE v.memberId=? OR v.ministryId IN (SELECT value FROM json_each(?)) OR EXISTS(SELECT 1 FROM ministry_group_members gm JOIN ministry_groups g ON g.id=gm.groupId WHERE gm.memberId=v.memberId AND g.ministryId=v.ministryId AND gm.groupId IN (SELECT value FROM json_each(?))) ORDER BY m.name`,
         id,
-        ownedMinistries,
+        JSON.stringify([...scheduleMinistries]),
+        JSON.stringify([...managedGroups]),
       ).map((v) => ({ ...v, active: Boolean(v.active) }))
     : [];
   const assignments = actor
     ? all<ServingAssignmentRecord>(
         `SELECT a.*,m.name memberName FROM ministry_assignments a JOIN members m ON m.id=a.memberId
-    WHERE a.memberId=? OR a.ministryId IN (SELECT value FROM json_each(?)) ORDER BY a.startAt`,
+    WHERE a.memberId=? OR a.ministryId IN (SELECT value FROM json_each(?)) OR a.groupId IN (SELECT value FROM json_each(?)) ORDER BY a.startAt`,
         id,
-        ownedMinistries,
+        JSON.stringify([...scheduleMinistries]),
+        JSON.stringify([...managedGroups]),
       )
     : [];
   const events = all<EventRecord>(
@@ -154,7 +165,7 @@ export function activitySnapshot(actor?: Actor, view?: "member", range?: Activit
     ? all<Omit<ActivityPerson, "roles"> & { roles: string }>(
         `SELECT id,name,roles FROM members WHERE archived=0 AND approved=1
     AND (? OR id IN (SELECT value FROM json_each(?))) ORDER BY name`,
-        Number(admin),
+        Number(admin || Boolean(actor && !view && (generalMinistryManager(actor)||ministryRows.some(m=>ministryPeopleManager(actor,m))))),
         related,
       ).map((p) => ({ ...p, roles: JSON.parse(p.roles) }))
     : [];
@@ -181,14 +192,22 @@ export function activitySnapshot(actor?: Actor, view?: "member", range?: Activit
     materials,
     ministries: ministryRows.map((m) => ({
       ...m,
+      canManagePeople: Boolean(actor && !view && ministryPeopleManager(actor,m)),
+      canManageSettings: Boolean(actor && !view && ministryPeopleManager(actor,m)),
+      canManageSchedule: Boolean(actor && !view && (ministryScheduleManager(actor,m)||groupRows.some(g=>g.ministryId===m.id&&managedGroups.has(g.id)))),
+      subLeaderId: actor ? m.subLeaderId : null,
+      subLeaderName: actor ? m.subLeaderName : "",
       leaderId: actor ? m.leaderId : "",
       leaderName: actor ? m.leaderName : "",
       openRoles: JSON.parse(m.openRoles),
       archived: Boolean(m.archived),
     })),
+    ministryGroups,
+    ministryGroupMembers,
     interests,
     volunteers,
     assignments,
+    eventComments: actor ? all<{id:string;eventId:string;authorName:string;body:string;createdAt:string;memberId:string}>(`SELECT c.id,c.eventId,p.name authorName,c.body,c.createdAt,c.memberId FROM event_comments c JOIN members p ON p.id=c.memberId JOIN act_events e ON e.id=c.eventId WHERE c.archived=0 AND p.archived=0 AND e.status='published' AND e.endAt<=? AND c.eventId IN (SELECT value FROM json_each(?)) ORDER BY c.createdAt DESC,c.rowid DESC`, new Date().toISOString(), JSON.stringify(events.map(event=>event.id))).map(({memberId,...comment})=>({...comment,canDelete:actor.admin||memberId===actor.id})) : [],
     events,
     registrations,
     manualEntries,

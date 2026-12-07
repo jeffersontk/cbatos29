@@ -21,8 +21,14 @@ export interface EbdMaterial {
 }
 export interface MinistryRecord {
   id: string; name: string; description: string; leaderId: string; leaderName: string;
+  subLeaderId?: string | null; subLeaderName?: string;
+  canManagePeople?: boolean; canManageSchedule?: boolean; canManageSettings?: boolean;
   openRoles: string[]; archived: boolean; volunteers: number;
 }
+export interface MinistryGroup {
+  id: string; ministryId: string; name: string; leaderId: string; leaderName: string; archived: boolean; canManageSchedule?: boolean;
+}
+export interface MinistryGroupMember { groupId: string; memberId: string; memberName: string }
 export interface MinistryInterestRecord {
   id: string; ministryId: string; memberId: string; memberName: string; availability: string;
   status: "new" | "conversation" | "integrated" | "declined";
@@ -31,10 +37,16 @@ export interface MinistryVolunteer {
   id: string; ministryId: string; memberId: string; memberName: string; role: string; active: boolean;
 }
 export interface ServingAssignmentRecord {
+  groupId?: string | null;
   id: string; ministryId: string; memberId: string; memberName: string; role: string;
   startAt: string; endAt: string; notes: string; status: "pending" | "confirmed" | "replacement" | "cancelled";
 }
+export type MinistryServiceKey = "ebd" | "morning" | "afternoon" | "evening";
+export type MinistryScheduleDraft = Partial<ServingAssignmentRecord> & {
+  date?: string; services?: MinistryServiceKey[]; durationMinutes?: number;
+};
 export interface EventRecord {
+  imageUrl?: string;
   admission?: "free" | "paid_public" | "paid_members"; priceCents?: number;
   id: string; title: string; description: string; location: string; startAt: string; endAt: string;
   capacity: number; status: "draft" | "published" | "cancelled"; visibility: "public" | "members";
@@ -55,11 +67,14 @@ export interface ActivityCalendarItem {
   visibility: Visibility; category: string;
   source: "manual" | "ebd" | "event" | "serving" | "birthday";
 }
+export interface EventComment {id:string;eventId:string;authorName:string;body:string;createdAt:string;canDelete:boolean}
 export interface ActivitySnapshot {
+  eventComments?: EventComment[];
   generatedAt?: number;
   people: ActivityPerson[];
   classes: EbdClassRecord[]; enrollments: EbdEnrollment[]; lessons: EbdLesson[];
   attendance: AttendanceRecord[]; materials: EbdMaterial[];
+  ministryGroups?: MinistryGroup[]; ministryGroupMembers?: MinistryGroupMember[];
   ministries: MinistryRecord[]; interests: MinistryInterestRecord[];
   volunteers: MinistryVolunteer[]; assignments: ServingAssignmentRecord[];
   events: EventRecord[]; registrations: EventRegistrationRecord[];
@@ -69,8 +84,9 @@ export interface ActivitySnapshot {
 export type ActivityAction =
   | "class.save" | "class.archive" | "class.enroll" | "class.unenroll"
   | "lesson.save" | "lesson.cancel" | "lesson.checkin" | "attendance.save" | "material.delete"
-  | "ministry.save" | "ministry.archive" | "ministry.interest" | "interest.review"
-  | "volunteer.save" | "assignment.save" | "assignment.respond" | "assignment.cancel"
-  | "event.save" | "event.cancel" | "event.register" | "registration.cancel" | "event.checkin"
+  | "ministry.group.save" | "ministry.group.member"
+  | "ministry.save" | "ministry.roles.save" | "ministry.role.create" | "ministry.archive" | "ministry.interest" | "interest.review"
+  | "volunteer.save" | "assignment.save" | "assignment.schedule" | "assignment.respond" | "assignment.cancel"
+  | "event.comment" | "event.comment.remove" | "event.save" | "event.cancel" | "event.register" | "registration.cancel" | "event.checkin"
   | "calendar.save" | "calendar.delete" | "calendar.birthday";
 export interface ActivityResponse { data: ActivitySnapshot; message: string }

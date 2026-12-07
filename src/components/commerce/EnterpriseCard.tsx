@@ -1,6 +1,8 @@
+import CatalogPhoto from "@/components/commerce/CatalogPhoto";
 import type { ReactNode } from "react";
 import { Globe, Instagram, Mail, MapPin, Phone } from "lucide-react";
 
+import {Button} from "@/components/ui/button";
 import StatusBadge from "@/components/dashboard/StatusBadge";
 import type { Enterprise } from "@/lib/commerce/types";
 
@@ -20,6 +22,13 @@ export function businessTelephone(value: string) {
   const digits = value.replace(/\D/g, "");
   if (!/^[\d\s()+.\-]+$/.test(value) || !/^\d{8,15}$/.test(digits)) return undefined;
   return `tel:${value.startsWith("+") ? "+" : ""}${digits}`;
+}
+
+export function businessWhatsApp(value:string) {
+  let digits=value.replace(/\D/g,"");
+  if(!/^[\d\s()+.\-]+$/.test(value)) return undefined;
+  if(!value.trim().startsWith("+")&&(digits.length===10||digits.length===11)) digits="55"+digits;
+  return /^\d{8,15}$/.test(digits) ? "https://wa.me/"+digits : undefined;
 }
 
 function businessEmail(value: string) {
@@ -42,6 +51,7 @@ export default function EnterpriseCard({ enterprise, showStatus, showOwner, chil
 
   return (
     <article className="flex h-full min-w-0 flex-col gap-4 rounded-2xl border bg-card p-5 shadow-sm">
+      <CatalogPhoto src={enterprise.imageUrl} alt={enterprise.name} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           {enterprise.category && <p className="break-words text-sm font-medium text-primary">{enterprise.category}</p>}
@@ -64,6 +74,7 @@ export default function EnterpriseCard({ enterprise, showStatus, showOwner, chil
           ))}
         </ul>
       )}
+      {businessWhatsApp(enterprise.phone) && <Button asChild variant="outline"><a href={businessWhatsApp(enterprise.phone)} target="_blank" rel="noopener noreferrer">Falar pelo WhatsApp</a></Button>}
       {children && <div className="mt-auto pt-1">{children}</div>}
     </article>
   );

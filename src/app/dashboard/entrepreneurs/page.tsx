@@ -17,7 +17,7 @@ export default async function EntrepreneursManagementPage() {
   return (
     <DashboardLayout
       title="Empreendedores"
-      subtitle="Consulte e arquive negócios cadastrados. Os empreendedores verificados publicam diretamente na vitrine de membros."
+      subtitle="Aprove solicitações de empreendedores e acompanhe os negócios publicados na vitrine."
       actions={[{ label: "Verificar empreendedores", href: "/dashboard/members", variant: "outline" }]}
     >
       <EnterpriseManagementClient initialData={data} />

@@ -6,6 +6,8 @@ import { commerceMigration } from "./commerce/schema";
 import { cellHierarchyMigration } from "./cell-hierarchy-schema";
 import { landingMigration } from "./landing-schema";
 
+import { ministryHierarchyMigration } from "./ministry-hierarchy-schema";
+
 const migrations = [
   `CREATE TABLE members (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -68,6 +70,11 @@ const migrations = [
   commerceMigration,
   cellHierarchyMigration,
   landingMigration,
+  ministryHierarchyMigration,
+  `CREATE TABLE IF NOT EXISTS enterprise_comments (id TEXT PRIMARY KEY, enterpriseId TEXT NOT NULL REFERENCES enterprises(id), memberId TEXT NOT NULL REFERENCES members(id), body TEXT NOT NULL, createdAt TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0); CREATE INDEX IF NOT EXISTS enterprise_comments_business ON enterprise_comments(enterpriseId,createdAt);`,
+  `CREATE TABLE IF NOT EXISTS event_comments (id TEXT PRIMARY KEY,eventId TEXT NOT NULL REFERENCES act_events(id),memberId TEXT NOT NULL REFERENCES members(id),body TEXT NOT NULL,createdAt TEXT NOT NULL,archived INTEGER NOT NULL DEFAULT 0); CREATE INDEX IF NOT EXISTS event_comments_event ON event_comments(eventId,createdAt);`,
+  `CREATE TABLE IF NOT EXISTS entrepreneur_requests (memberId TEXT PRIMARY KEY REFERENCES members(id), status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')), createdAt TEXT NOT NULL);`,
+  `ALTER TABLE enterprises ADD COLUMN imageUrl TEXT NOT NULL DEFAULT ''; ALTER TABLE store_products ADD COLUMN imageUrl TEXT NOT NULL DEFAULT ''; ALTER TABLE act_events ADD COLUMN imageUrl TEXT NOT NULL DEFAULT '';`,
 ];
 
 let connection: DatabaseSync | undefined;

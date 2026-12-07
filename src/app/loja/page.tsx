@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { MapPin } from "lucide-react";
+
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
 import StorefrontClient from "@/components/commerce/StorefrontClient";
@@ -36,16 +36,12 @@ export default async function StorefrontPage() {
   const { initialData, session, asOf } = await loadStorefront();
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="glass-app-background min-h-screen">
       <Navigation />
       <main className="mx-auto max-w-7xl space-y-7 px-4 pb-20 pt-28">
-        <section className="space-y-4 rounded-[28px] bg-primary px-6 py-8 text-primary-foreground shadow-strong sm:px-9">
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Loja e eventos</h1>
-          <p className="max-w-2xl text-primary-foreground/90">Encomende produtos, peça itens em estoque e reserve ingressos para os eventos da igreja.</p>
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="inline-flex items-center gap-2 text-sm font-medium"><MapPin aria-hidden="true" className="size-4" /> {initialData.pickupLocation}</p>
-            {session && <Button asChild size="sm" variant="secondary"><Link href="/member#member-orders">Meus pedidos e ingressos</Link></Button>}
-          </div>
+        <section className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2"><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Loja e eventos</h1><p className="max-w-2xl text-sm text-muted-foreground">Encomende produtos, peça itens em estoque e reserve ingressos para os eventos da igreja.</p></div>
+          {session && <Button asChild size="sm" variant="outline"><Link href="/member#member-orders">Meus pedidos e ingressos</Link></Button>}
         </section>
         <StorefrontClient initialData={initialData} initialTime={asOf}
           contact={session ? { name: session.name, email: session.email } : undefined} />

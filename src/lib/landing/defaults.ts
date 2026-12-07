@@ -1,5 +1,6 @@
 import type { LandingSettings } from "./types";
 export const landingDefaults:LandingSettings={
+  broadcastGroupId:null,
   heroTitle:"Há um lugar para você aqui.",heroDescription:"Uma comunidade para viver a fé, compartilhar a vida e caminhar com Jesus. Seja bem-vindo à CB Atos 29.",
   watchTitle:"A fé também nos conecta.",watchDescription:"Acompanhe nossos cultos e participe de onde estiver. Estamos juntos, dentro e fora da igreja.",watchUrl:"",watchArchive:"",
   siteName:"CB Atos 29",siteSubtitle:"Comunidade Batista",aboutLabel:"Sobre a CB Atos 29",

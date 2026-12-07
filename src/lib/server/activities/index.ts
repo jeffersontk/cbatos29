@@ -3,6 +3,7 @@ import { transaction } from "../db";
 import { CommunityError, object } from "../validation";
 import { calendarAction, type ActivityRange } from "./calendar";
 import { ebdAction } from "./ebd";
+import { eventCommentAction } from "./event-comments";
 import { eventAction } from "./events";
 import { deleteMaterial, removeStoredMaterial } from "./materials";
 import { ministryAction } from "./ministry";
@@ -33,6 +34,7 @@ export function executeActivityAction(
         ? (deleted = deleteMaterial(actor, identifier(p.id)))
         : (ebdAction(actor, action, p) ??
           ministryAction(actor, action, p) ??
+          eventCommentAction(actor, action, p) ??
           eventAction(actor, action, p) ??
           calendarAction(actor, action, p));
     if (!target) throw new CommunityError("Operação desconhecida.");

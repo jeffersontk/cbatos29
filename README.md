@@ -177,3 +177,5 @@ A validação local não substitui a homologação da equipe da igreja.
 - Desenho e plano de execução: `docs/superpowers/`.
 
 Personalização da home: administradores acessam /dashboard/landing. Guia: [Personalização da landing](docs/personalizacao-landing.md).
+
+Hierarquia dos ministérios, subgrupos e equipe de transmissão: [guia de configuração](docs/ministerios-transmissao.md).

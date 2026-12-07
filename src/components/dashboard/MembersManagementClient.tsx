@@ -27,7 +27,7 @@ import MembershipVerification from "@/components/commerce/MembershipVerification
 
 const statuses: MemberStatus[] = ["Ativo", "Em integracao", "Em cuidado"];
 const rolesToAssign: AppUserRole[] = [
-  "member_common", "cells_general_leader", "network_coordinator", "cell_leader", "ministry_leader", "ministry_subleader", "ebd_teacher", "store_manager", "admin",
+  "member_common", "ministries_general_leader", "cells_general_leader", "network_coordinator", "cell_leader", "ministry_leader", "ministry_subleader", "ebd_teacher", "store_manager", "admin",
 ];
 const statusLabels: Record<MemberStatus, string> = {
   Ativo: "Ativo", "Em integracao": "Em integração", "Em cuidado": "Em cuidado",
@@ -271,7 +271,7 @@ export default function MembersManagementClient({ initialData, roles }: Props) {
   const editorTrigger = useRef<HTMLElement>(null);
 
   const isAdmin = roles.includes("admin");
-  const canCreate = isAdmin || roles.includes("cells_general_leader") || roles.includes("ministry_leader") || roles.includes("ministry_subleader");
+  const canCreate = isAdmin || roles.includes("cells_general_leader") || roles.includes("ministries_general_leader") || roles.includes("ministry_leader") || roles.includes("ministry_subleader");
   const canSeeCells = isAdmin || roles.some((role) => ["cell_leader", "cells_general_leader", "network_coordinator"].includes(role));
   const currentMembers = data.members.filter((member) => !member.archived);
   const selectedMember = data.members.find((member) => member.id === selectedMemberId);

@@ -1,4 +1,6 @@
 "use client";
+import EventDetailsDialog from "./EventDetailsDialog";
+import CatalogPhoto from "@/components/commerce/CatalogPhoto";
 
 import PaginatedList from "@/components/common/PaginatedList";
 
@@ -58,7 +60,7 @@ function ProductCard({ product, cart, add, asOf }: { product: StoreProduct; cart
 
   return (
     <article className="flex flex-col rounded-2xl border bg-card shadow-sm">
-      <div className="space-y-3 p-5">
+      <CatalogPhoto src={product.imageUrl} alt={product.name} /><div className="space-y-3 p-5">
         <p className="text-xs font-medium text-muted-foreground">{product.category}</p>
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
           <h3 className="text-lg font-semibold tracking-tight">{product.name}</h3>
@@ -149,7 +151,7 @@ export default function StoreCatalog({ products, events, viewer, cart, add, asOf
               const allowed = item.admission !== "paid_members" || !!viewer?.churchMember;
               const selected = cart.some((line) => line.kind === "event" && line.eventId === item.id);
               return (
-                <article key={item.id} className="flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-sm">
+                <article key={item.id} className="relative isolate flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-sm"><EventDetailsDialog event={item} action={<Button type="button" disabled={!allowed || selected || item.available <= 0} onClick={() => add({kind:"event",eventId:item.id,quantity:1})}>{selected ? "Ingresso no pedido" : "Reservar ingresso"}</Button>} /><CatalogPhoto src={item.imageUrl} alt={item.title} />
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <h3 className="text-lg font-semibold tracking-tight">{item.title}</h3>
                     <Badge variant="secondary">{item.admission === "free" ? "Gratuito" : formatMoney(item.priceCents)}</Badge>
@@ -162,13 +164,13 @@ export default function StoreCatalog({ products, events, viewer, cart, add, asOf
                       {item.location && <p className="text-muted-foreground">{item.location}</p>}
                     </div>
                   </div>
-                  <div className="mt-auto space-y-2">
+                  <div className="mt-auto space-y-2"><p className="text-sm font-semibold text-primary">Ver detalhes do evento →</p>
                     {item.admission === "paid_members" && <p className="text-sm text-muted-foreground">Exclusivo para membros verificados da igreja.</p>}
                     {item.admission !== "free" && <p className="text-sm text-muted-foreground">A reserva fica pendente até a confirmação da equipe.</p>}
                     <p className="text-sm text-muted-foreground">
                       {item.available > 0 ? `${item.available} vaga(s) · Um ingresso por participante` : "Sem vagas disponíveis"}
                     </p>
-                    <Button type="button" variant="outline" disabled={!allowed || selected || item.available <= 0}
+                    <Button className="relative z-20" type="button" variant="outline" disabled={!allowed || selected || item.available <= 0}
                       onClick={() => add({ kind: "event", eventId: item.id, quantity: 1 })}>
                       <Ticket aria-hidden="true" />
                       {selected ? "Ingresso no pedido" : "Reservar ingresso"}

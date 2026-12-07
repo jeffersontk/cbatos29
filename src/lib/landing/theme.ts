@@ -8,5 +8,5 @@ export function landingTheme(color:string):CSSProperties {
   let hue=delta===0?0:max===r?((g-b)/delta)%6:max===g?(b-r)/delta+2:(r-g)/delta+4;
   hue=(hue*60+360)%360;
   const hsl=`${hue.toFixed(1)} ${(saturation*100).toFixed(1)}% ${(light*100).toFixed(1)}%`;
-  return {"--primary":hsl,"--ring":hsl} as CSSProperties;
+  return {"--primary":hsl,"--primary-foreground":light > .65 ? "222 55% 13%" : "0 0% 100%","--ring":hsl} as CSSProperties;
 }

@@ -32,7 +32,7 @@ function renderPortal(overrides: Partial<CommunitySnapshot> = {}) {
     profileChanges: [], audit: [], ...overrides,
   };
 
-  return renderToStaticMarkup(createElement(MemberDashboardClient, { session, snapshot }));
+  return renderToStaticMarkup(createElement(MemberDashboardClient, { session, snapshot, view: "profile" }));
 }
 
 test("a pending cell request preserves the current connection and counts household occupancy", () => {
@@ -44,14 +44,15 @@ test("a pending cell request preserves the current connection and counts househo
   });
 
   assert.match(markup, /Vínculo atual[\s\S]*Célula cadastrada/);
-  assert.match(markup, /5 de 10 pessoas/);
-  assert.match(markup, /<button[^>]* disabled=""[^>]*>Solicitação pendente<\/button>/);
+  assert.doesNotMatch(markup, /5 de 10 pessoas/);
+  assert.match(markup, /<button[^>]* disabled=""[^>]*>Solicitar transferência<\/button>/);
+  assert.match(markup, /Seu vínculo permanece na célula acima/);
 });
 
 test("a newly registered account has immediate access to profile, family and cell requests", () => {
   const markup = renderPortal({ members: [{ ...member, cellId: null, cell: "" }] });
 
-  assert.match(markup, /Cadastro ativo/);
+  assert.doesNotMatch(markup, /Atualizar dados|Familiares cadastrados/);
   assert.match(markup, /<button(?![^>]* disabled="")[^>]*>Salvar perfil<\/button>/);
   assert.match(markup, /<button(?![^>]* disabled="")[^>]*>Adicionar familiar<\/button>/);
   assert.match(markup, /<button(?![^>]* disabled="")[^>]*>Solicitar vínculo<\/button>/);
@@ -62,10 +63,10 @@ test("the profile starts Google account linking and shows the result", () => {
   const snapshot: CommunitySnapshot = {
     members: [member], cells: [cell], family: [], requests: [], expansionRequests: [], profileChanges: [], audit: [],
   };
-  const props = { session, snapshot, googleLinkResult: "linked" as const };
+  const props = { session, snapshot, view: "profile" as const, googleLinkResult: "linked" as const };
   const markup = renderToStaticMarkup(createElement(MemberDashboardClient, props));
 
-  assert.match(markup, /href="\/auth\/google\?mode=link&amp;next=\/member"[^>]*>Conectar conta Google<\/a>/);
+  assert.match(markup, /href="\/auth\/google\?mode=link&amp;next=\/member\/perfil"[^>]*>Conectar conta Google<\/a>/);
   assert.match(markup, /mesmo e-mail de acesso/);
   assert.match(markup, /role="status"[^>]*>Conta Google conectada\./);
 });
@@ -78,4 +79,30 @@ test("a pending email change shows the requested address alongside the current l
 
   assert.match(markup, /E-mail de acesso[\s\S]*conta@exemplo\.com/);
   assert.match(markup, /novo@exemplo\.com[\s\S]*Alteração pendente/);
+});
+
+
+test("home keeps settings in the profile page for common members and cell leaders", () => {
+  const snapshot: CommunitySnapshot = {members: [member], cells: [cell], family: [], requests: [], expansionRequests: [], profileChanges: [], audit: []};
+  for (const roles of [["member_common"], ["cell_leader"], ["ministry_leader"]] as AppSession["roles"][]) {
+    const markup = renderToStaticMarkup(createElement(MemberDashboardClient, {session: {...session, roles}, snapshot}));
+    assert.match(markup, /href="\/member\/perfil"/);
+    assert.doesNotMatch(markup, /Salvar perfil|Adicionar familiar|Familiares cadastrados|E-MAIL DE ACESSO|Mostrar meu aniversário/);
+    assert.match(markup, /Acompanhe suas escalas, eventos e estudos/);
+  }
+});
+
+
+test("linked members see only their cell and open transfer choices on demand", () => {
+  const markup = renderPortal();
+  assert.match(markup, /Célula cadastrada/);
+  assert.match(markup, /Solicitar transferência/);
+  assert.doesNotMatch(markup, /Buscar por bairro|Célula solicitada|Encontrar uma célula|Familiares cadastrados|Solicitações de célula pendentes/);
+});
+
+test("members without a cell retain discovery and neighborhood search", () => {
+  const markup = renderPortal({members:[{...member,cellId:null,cell:""}]});
+  assert.match(markup, /Buscar por bairro/);
+  assert.match(markup, /Encontrar uma célula/);
+  assert.doesNotMatch(markup, /Solicitar transferência/);
 });

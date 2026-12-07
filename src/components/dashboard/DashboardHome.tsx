@@ -3,6 +3,7 @@ import { ArrowRight, BriefcaseBusiness, CalendarDays, Church, GraduationCap, Hou
 import { canAccessDashboardPath, type AppSession } from "@/lib/auth/session";
 
 const modules = [
+  {path:"transmission",title:"Transmissão",description:"Culto online e gravações",icon:PanelsTopLeft},
   {path:"members",title:"Membros",description:"Cadastros e famílias",icon:Users},
   {path:"cells",title:"Células",description:"Grupos e solicitações",icon:House},
   {path:"events",title:"Eventos",description:"Inscrições e participantes",icon:Ticket},
@@ -18,6 +19,7 @@ export default function DashboardHome({session,people,pendingOrders,pendingCells
     {path:"cells",label:"Solicitações de célula",value:pendingCells},
   ].filter(metric=>canAccessDashboardPath(session,`/dashboard/${metric.path}`));
   const secondary = [
+    ...(session.roles.includes("admin")?[{path:"transmission",title:"Transmissão",icon:PanelsTopLeft}]:[]),
     {path:"landing",title:"Personalizar site",icon:PanelsTopLeft},
     {path:"calendar",title:"Agenda da igreja",icon:CalendarDays},
     {path:"entrepreneurs",title:"Empreendedores",icon:BriefcaseBusiness},
@@ -37,7 +39,7 @@ export default function DashboardHome({session,people,pendingOrders,pendingCells
     <section aria-labelledby="main-modules" className="space-y-3">
       <h2 id="main-modules" className="text-base font-semibold">Áreas de trabalho</h2>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
-        {modules.filter(module=>canAccessDashboardPath(session,`/dashboard/${module.path}`)).map(({path,title,description,icon:Icon})=><Link key={path} data-module={path} href={`/dashboard/${path}`}
+        {modules.filter(module=>canAccessDashboardPath(session,`/dashboard/${module.path}`) && (module.path!=="transmission" || !session.roles.includes("admin"))).map(({path,title,description,icon:Icon})=><Link key={path} data-module={path} href={`/dashboard/${path}`}
           className="group flex min-w-0 flex-col gap-3 rounded-2xl border bg-card p-4 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5">
           <div className="flex items-center justify-between gap-2"><span className="rounded-xl bg-primary/10 p-2 text-primary"><Icon className="size-5" aria-hidden="true"/></span><ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-1" aria-hidden="true"/></div>
           <div className="min-w-0 space-y-1"><h3 className="break-words text-sm font-semibold sm:text-base">{title}</h3><p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">{description}</p></div>

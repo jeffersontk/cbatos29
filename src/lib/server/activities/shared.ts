@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { AppSession, AppUserRole } from "../../auth/session";
+import { hasAnyRole, type AppSession, type AppUserRole } from "../../auth/session";
 import { resolveSession } from "../auth";
 import { actorFor, findMember, type Actor } from "../records";
 import { one, run } from "../db";
@@ -17,18 +17,18 @@ export function actorFromToken(token: string) {
   return actorFor(session);
 }
 export function hasRole(actor: Actor, roles: AppUserRole[]) {
-  return actor.member.approved && actor.member.roles.some((role) => roles.includes(role));
+  return actor.member.approved && hasAnyRole(actor.member, roles);
 }
 export const eventManager = (actor: Actor) =>
-  hasRole(actor, ["admin", "cell_leader", "cells_general_leader", "network_coordinator", "ministry_leader", "ministry_subleader", "ebd_teacher"]);
+  hasRole(actor, ["admin", "cell_leader", "cells_general_leader", "network_coordinator", "ministry_leader", "ebd_teacher"]);
 export const teacher = (actor: Actor, teacherId: string) =>
   actor.admin || (actor.id === teacherId && hasRole(actor, ["ebd_teacher"]));
 export const leader = (actor: Actor, leaderId: string) =>
-  actor.admin || (actor.id === leaderId && hasRole(actor, ["ministry_leader", "ministry_subleader"]));
+  actor.admin || hasRole(actor, ["ministries_general_leader"]) || (actor.id === leaderId && hasRole(actor, ["ministry_leader", "ministry_subleader"]));
 export function eligibleMember(id: string, roles?: AppUserRole[]) {
   const m = findMember(id);
   valid(
-    m.approved && !m.archived && (!roles || m.roles.some((role) => roles.includes(role))),
+    m.approved && !m.archived && (!roles || hasAnyRole(m, roles)),
     "Selecione um membro ativo com o papel adequado.",
   );
   return m;

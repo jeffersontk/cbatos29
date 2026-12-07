@@ -17,7 +17,7 @@ function filterOptions(entries: Enterprise[], field: "category" | "neighborhood"
   return Array.from(new Set(entries.map(entry => entry[field]).filter(Boolean))).sort((a, b) => a.localeCompare(b, "pt-BR"));
 }
 
-export default function EntrepreneurDirectory({ enterprises }: { enterprises: Enterprise[] }) {
+export default function EntrepreneurDirectory({ enterprises, onComments }: { enterprises: Enterprise[]; onComments?: (enterprise:Enterprise)=>void }) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [neighborhood, setNeighborhood] = useState("");
@@ -58,7 +58,7 @@ export default function EntrepreneurDirectory({ enterprises }: { enterprises: En
       <p aria-live="polite" className="text-sm text-muted-foreground">
         {!published.length ? "Ainda não há negócios publicados." : !matches.length ? "Nenhum negócio corresponde aos filtros." : `${matches.length} ${matches.length === 1 ? "negócio encontrado" : "negócios encontrados"}`}
       </p>
-      {matches.length > 0 && <PaginatedList items={matches} label="Negócios" resetKey={JSON.stringify([search, category, neighborhood])}>{pageItems => <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{pageItems.map(entry => <EnterpriseCard key={entry.id} enterprise={entry} />)}</div>}</PaginatedList>}
+      {matches.length > 0 && <PaginatedList items={matches} label="Negócios" resetKey={JSON.stringify([search, category, neighborhood])}>{pageItems => <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{pageItems.map(entry => <EnterpriseCard key={entry.id} enterprise={entry}>{onComments && <Button type="button" variant="outline" onClick={()=>onComments(entry)}>Comentários</Button>}</EnterpriseCard>)}</div>}</PaginatedList>}
     </section>
   );
 }

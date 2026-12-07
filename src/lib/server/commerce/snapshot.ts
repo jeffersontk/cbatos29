@@ -89,7 +89,7 @@ export function commerceSnapshot(actor?: Actor, view?: "member"): CommerceSnapsh
     orders: actor ? ordersFor(actor, store) : [],
     tickets,
     events: all<CommerceEvent>(
-      `SELECT e.id,e.title,e.description,e.location,e.startAt,e.endAt,e.capacity,e.admission,e.priceCents,
+      `SELECT e.imageUrl,e.id,e.title,e.description,e.location,e.startAt,e.endAt,e.capacity,e.admission,e.priceCents,
       e.capacity-v.occupied available FROM act_events e JOIN event_occupancy v ON v.id=e.id
       WHERE e.status='published' AND e.endAt>? AND (e.visibility='public' OR ?) ORDER BY e.startAt`,
       now(),
@@ -103,9 +103,11 @@ export function commerceSnapshot(actor?: Actor, view?: "member"): CommerceSnapsh
             Number(admin),
           ).map((e) => (admin ? e : { ...e, ownerName: "", ownerId: "" }))
         : [],
+    enterpriseComments: actor && (churchMember || admin) ? all<{id:string;enterpriseId:string;authorName:string;body:string;createdAt:string;memberId:string}>(`SELECT c.id,c.enterpriseId,p.name authorName,c.body,c.createdAt,c.memberId FROM enterprise_comments c JOIN members p ON p.id=c.memberId JOIN enterprises e ON e.id=c.enterpriseId JOIN members owner ON owner.id=e.ownerId WHERE c.archived=0 AND p.archived=0 AND e.status='published' AND owner.archived=0 AND owner.churchMember=1 AND owner.entrepreneurVerified=1 ORDER BY c.createdAt DESC,c.rowid DESC`).map(({memberId,...comment})=>({...comment,canDelete:actor.admin||memberId===actor.id})) : [],
     ownEnterprises: actor
       ? all<Enterprise>(`${enterpriseQuery} WHERE e.ownerId=? ORDER BY e.name`, actor.id)
       : [],
+    entrepreneurRequests: admin ? all<{memberId:string;name:string;email:string;createdAt:string}>("SELECT r.memberId,m.name,m.email,r.createdAt FROM entrepreneur_requests r JOIN members m ON m.id=r.memberId WHERE r.status='pending' AND m.archived=0 ORDER BY r.createdAt") : [],
     people: admin
       ? all<VerificationPerson>(
           "SELECT id,name,email,churchMember,entrepreneurVerified FROM members WHERE archived=0 ORDER BY name",
@@ -123,6 +125,7 @@ export function commerceSnapshot(actor?: Actor, view?: "member"): CommerceSnapsh
           canManageStore: store,
           churchMember,
           entrepreneurVerified,
+          entrepreneurRequestStatus: one<{status:"pending"|"approved"|"rejected"}>("SELECT status FROM entrepreneur_requests WHERE memberId=?",actor.id)?.status,
         }
       : null,
     pickupLocation: pickupLocation(),

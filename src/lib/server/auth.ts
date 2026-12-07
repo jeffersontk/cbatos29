@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { AppSession, SessionSource } from "../auth/session";
 import { one, run, transaction } from "./db";
 import { CommunityError, emailAddress, field, phoneNumber, valid } from "./validation";
+import { hasBroadcastAssignment, hasMinistryManagementAssignment } from "./broadcast-access";
 
 const loginWindow = 15 * 60_000;
 const resetWindow = 30 * 60_000;
@@ -26,7 +27,7 @@ function checkPassword(value: string, encoded: string) {
 }
 type LoginRow = { id: string; name: string; email: string; source: SessionSource; roles: string; approved: number; passwordHash: string | null };
 function sessionFor(row: LoginRow): AppSession {
-  return { memberId: row.id, name: row.name, email: row.email, source: row.source, roles: row.approved ? JSON.parse(row.roles) : ["member_common"] };
+  return { memberId: row.id, name: row.name, email: row.email, source: row.source, roles: row.approved ? JSON.parse(row.roles) : ["member_common"],...(row.approved && hasBroadcastAssignment(row.id)?{canManageBroadcast:true}:{}),...(row.approved && hasMinistryManagementAssignment(row.id)?{canManageMinistries:true}:{}) };
 }
 const loginColumns = "m.id, m.name, m.email, m.source, m.roles, m.approved";
 export function activeMemberSession(memberId: string): AppSession | null {

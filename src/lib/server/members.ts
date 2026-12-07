@@ -7,7 +7,7 @@ import { canManageMember, findMember, findCell, type Actor } from "./records";
 import { assignCell } from "./cells";
 import { boolean, choice, CommunityError, emailAddress, field, object, phoneNumber, requireAccess, valid } from "./validation";
 
-const validRoles: AppUserRole[] = ["admin", "ministry_leader", "ministry_subleader", "cell_leader", "cells_general_leader", "network_coordinator", "ebd_teacher", "store_manager", "member_common"];
+const validRoles: AppUserRole[] = ["admin", "ministries_general_leader", "ministry_leader", "ministry_subleader", "cell_leader", "cells_general_leader", "network_coordinator", "ebd_teacher", "store_manager", "member_common"];
 type Input = Record<string, unknown>;
 export type ImportReport = { importedCount: number; skippedCount: number; issues: { line: number; message: string }[] };
 
@@ -28,7 +28,7 @@ function protectActivityLeadership(id: string, roles: AppUserRole[] = []) {
   if (!roles.includes("admin") && !roles.includes("ebd_teacher")) {
     valid(!one("SELECT id FROM ebd_classes WHERE teacherId=? AND archived=0", id), "Altere o professor das turmas ativas antes de remover o papel ou arquivar o cadastro.");
   }
-  if (!roles.some(role => ["admin", "ministry_leader", "ministry_subleader"].includes(role))) {
+  if (!roles.some(role => ["admin", "ministries_general_leader", "ministry_leader", "ministry_subleader"].includes(role))) {
     valid(!one("SELECT id FROM act_ministries WHERE leaderId=? AND archived=0", id), "Altere a liderança dos ministérios ativos antes de remover o papel ou arquivar o cadastro.");
   }
 }

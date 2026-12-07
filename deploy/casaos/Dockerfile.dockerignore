@@ -1,0 +1,13 @@
+**
+!codigo/
+!codigo/**
+codigo/.git
+codigo/node_modules
+codigo/.next
+codigo/.env
+codigo/.env.*
+codigo/data
+codigo/backups
+codigo/.test-data
+codigo/coverage
+codigo/*.tsbuildinfo

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { youtubeEmbed, youtubeArchive } from "../landing/youtube";
 import { landingDefaults } from "../landing/defaults";
-import type { LandingDocument, LandingSettings } from "../landing/types";
+import type { BroadcastDocument, LandingDocument, LandingSettings } from "../landing/types";
 import { resolveSession } from "./auth";
 import { one, run, transaction } from "./db";
 import { boolean, choice, CommunityError, field, object, requireAccess, valid } from "./validation";
@@ -45,7 +45,9 @@ function settingsFrom(input:unknown):LandingSettings {
   const watchArchive=text("watchArchive",12000,false);
   const archive=youtubeArchive(watchArchive);
   valid(archive.length<=12 && archive.every(item=>item.embed && item.title && item.title.length<=180),"Informe até 12 cultos, um por linha: título | link do YouTube.");
+  valid(raw.broadcastGroupId===null || (typeof raw.broadcastGroupId==="string" && one("SELECT g.id FROM ministry_groups g JOIN act_ministries m ON m.id=g.ministryId WHERE g.id=? AND g.archived=0 AND m.archived=0",raw.broadcastGroupId)),"Selecione um subgrupo ativo para a transmissão.");
   return {
+    broadcastGroupId:raw.broadcastGroupId as string|null,
     heroTitle:text("heroTitle",180),heroDescription:text("heroDescription",600),watchTitle:text("watchTitle",180),watchDescription:text("watchDescription",2000,false),watchUrl,watchArchive,
     siteName:text("siteName",80),siteSubtitle:text("siteSubtitle",120,false),aboutLabel:text("aboutLabel",80),
     aboutTitle:text("aboutTitle",180),aboutText:text("aboutText",6000),address:text("address",300,false),
@@ -74,6 +76,36 @@ export function saveLanding(token:string,input:unknown):LandingDocument {
       ON CONFLICT(id) DO UPDATE SET settings=excluded.settings,revision=excluded.revision,updatedAt=excluded.updatedAt,updatedBy=excluded.updatedBy`,
       JSON.stringify(settings),revision,updatedAt,admin.memberId!);
     return {settings,revision,updatedAt};
+  });
+}
+
+export function requireBroadcastAccess(token?:string|null) {
+  const session=resolveSession(token);
+  if(!session) throw new CommunityError("Entre para continuar.",401);
+  requireAccess(session.memberId && (session.roles.includes("admin") || session.canManageBroadcast));
+  return session;
+}
+
+export function getBroadcastDocument(token?:string|null):BroadcastDocument {
+  requireBroadcastAccess(token);
+  const {settings,revision,updatedAt}=getLandingDocument();
+  return {settings:{watchTitle:settings.watchTitle,watchDescription:settings.watchDescription,watchUrl:settings.watchUrl,watchArchive:settings.watchArchive},revision,updatedAt};
+}
+
+export function saveBroadcast(token:string,input:unknown):BroadcastDocument {
+  return transaction(()=>{
+    const actor=requireBroadcastAccess(token);
+    const raw=object(input),patch=object(raw.settings);
+    valid(Object.keys(raw).every(key=>key==="revision"||key==="settings"),"Envie somente a revisão e os campos da transmissão.");
+    valid(Object.keys(patch).length===4 && Object.keys(patch).every(key=>["watchTitle","watchDescription","watchUrl","watchArchive"].includes(key)),"Edite somente os campos da transmissão.");
+    valid(typeof raw.revision==="number" && Number.isSafeInteger(raw.revision) && raw.revision>=0,"Revisão inválida.");
+    const current=getLandingDocument();
+    if(raw.revision!==current.revision) throw new CommunityError("O site foi atualizado. Recarregue a versão publicada antes de salvar.",409);
+    const settings=settingsFrom({...current.settings,...patch});
+    const revision=current.revision+1,updatedAt=new Date().toISOString();
+    run(`INSERT INTO landing_settings(id,settings,revision,updatedAt,updatedBy) VALUES(1,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET settings=excluded.settings,revision=excluded.revision,updatedAt=excluded.updatedAt,updatedBy=excluded.updatedBy`,JSON.stringify(settings),revision,updatedAt,actor.memberId!);
+    return getBroadcastDocument(token);
   });
 }
 

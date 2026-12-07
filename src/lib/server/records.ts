@@ -26,7 +26,7 @@ export function actorFor(session: AppSession) {
   const admin = roles.includes("admin");
   const generalCellLeader = roles.includes("cells_general_leader");
   const networkCoordinator = roles.includes("network_coordinator");
-  const memberManager = admin || generalCellLeader || roles.some(role => role === "ministry_leader" || role === "ministry_subleader");
+  const memberManager = admin || generalCellLeader || roles.some(role => role === "ministry_leader" || role === "ministries_general_leader");
   const cellLeader = roles.includes("cell_leader") || generalCellLeader || networkCoordinator;
   return { id: member.id, member, admin, memberManager, cellLeader, generalCellLeader, networkCoordinator };
 }

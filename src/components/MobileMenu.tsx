@@ -8,8 +8,9 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTi
 
 export type MobileMenuItem = { href: string; label: string; badge?: string; exact?: boolean };
 
-export default function MobileMenu({ items, title, description, children, className = "lg:hidden" }: {
+export default function MobileMenu({ items, title, description, children, groups = [], className = "lg:hidden" }: {
   items: MobileMenuItem[];
+  groups?: {label:string;items:MobileMenuItem[]}[];
   title: string;
   description: string;
   children?: ReactNode;
@@ -27,6 +28,7 @@ export default function MobileMenu({ items, title, description, children, classN
           activeClassName="border-primary/20 bg-primary/10 text-primary">
           <span>{item.label}</span>{item.badge && <span className="rounded-full bg-muted px-2 py-1 text-xs">{item.badge}</span>}
         </NavLink></SheetClose>)}
+        {groups.map(group=><section key={group.label} className="space-y-1 border-t pt-3"><h3 className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{group.label}</h3>{group.items.map(item=><SheetClose key={item.href} asChild><NavLink href={item.href} exact className="flex min-h-12 items-center rounded-xl px-3 py-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground" activeClassName="bg-primary/10 text-primary">{item.label}</NavLink></SheetClose>)}</section>)}
       </nav>
       {children && <div className="mt-auto space-y-3 border-t pt-4 text-sm">{children}</div>}
     </SheetContent>

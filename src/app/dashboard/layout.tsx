@@ -1,18 +1,17 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Briefcase, Calendar, Church, GraduationCap, Home, LayoutDashboard, PanelsTopLeft, ShoppingBag, Sparkles, UserRound, Users, Wallet } from "lucide-react";
+import { Briefcase, Calendar, Church, GraduationCap, Home, LayoutDashboard, PanelsTopLeft, ShoppingBag, Sparkles, Users, Wallet } from "lucide-react";
 
 import { NavLink } from "@/components/NavLink";
-import MobileMenu from "@/components/MobileMenu";
+import NavigationClient from "@/components/NavigationClient";
 import StatusBadge from "@/components/dashboard/StatusBadge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAuthSession } from "@/lib/auth/server";
-import { canAccessDashboardPath, getRoleLabels, hasDashboardAccess } from "@/lib/auth/session";
+import { canAccessDashboardPath, hasDashboardAccess } from "@/lib/auth/session";
 
 const navItems = [
   { href: "/dashboard", label: "Visão geral", icon: LayoutDashboard, exact: true },
   { href: "/dashboard/landing", label: "Personalizar site", icon: PanelsTopLeft, exact: true },
+  { href: "/dashboard/transmission", label: "Transmissão", icon: PanelsTopLeft, exact: true },
   { href: "/dashboard/members", label: "Membros", icon: Users, exact: true },
   { href: "/dashboard/ebd", label: "EBD", icon: GraduationCap, exact: true },
   { href: "/dashboard/events", label: "Eventos", icon: Sparkles, exact: true },
@@ -29,47 +28,12 @@ export default async function DashboardShell({ children }: Readonly<{ children: 
   if (!session) redirect("/login?next=/dashboard");
   if (!hasDashboardAccess(session)) redirect("/member");
   const visibleNavItems = navItems.filter((item) => canAccessDashboardPath(session, item.href));
-  const roleLabels = session ? getRoleLabels(session.roles) : [];
+
 
   return (
-    <div className="min-h-screen bg-muted/30">
+    <div className="glass-app-background min-h-screen">
       <a href="#dashboard-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-background focus:p-3 focus:ring-2 focus:ring-primary">Pular para o conteúdo</a>
-      <header className="sticky top-0 z-40 border-b border-border/80 bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="shrink-0 rounded-xl bg-primary p-2.5 text-primary-foreground">
-              <Church className="h-5 w-5" />
-            </div>
-            <div className="min-w-0 space-y-1">
-              <p className="text-sm font-semibold text-primary sm:tracking-[0.15em]">CB ATOS 29</p>
-              <p className="text-xs text-muted-foreground lg:hidden">Gestão da igreja</p>
-              <p className="hidden truncate text-sm text-muted-foreground lg:block">{session.email}</p>
-              <div className="hidden flex-wrap gap-2 lg:flex">
-                {roleLabels.map((label) => (
-                  <StatusBadge key={label} label={label} tone="info" />
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <MobileMenu title="Módulos da gestão" description="Escolha a área que deseja acessar." items={[
-            ...visibleNavItems.map(({href,label,exact})=>({href,label,exact,badge:href.endsWith("/finance")?"Em breve":undefined})),
-            {href:"/member",label:"Meu portal"},{href:"/",label:"Voltar ao site"},
-          ]}><p className="break-all text-muted-foreground">{session.email}</p><div className="flex flex-wrap gap-2">{roleLabels.map(label=><StatusBadge key={label} label={label} tone="info"/>)}</div><form method="post" action="/logout"><Button type="submit" variant="outline" className="w-full">Sair da conta</Button></form></MobileMenu>
-          <div className="hidden flex-wrap items-center justify-end gap-2 lg:flex">
-            <Button asChild variant="outline" size="sm"><Link href="/member">Meu portal</Link></Button>
-            <form method="post" action="/logout">
-            <Button type="submit" variant="outline" size="sm">
-                <UserRound className="mr-2 h-4 w-4" />
-                Sair
-            </Button>
-            </form>
-            <Button asChild size="sm">
-              <Link href="/">Voltar ao site</Link>
-            </Button>
-          </div>
-        </div>
-      </header>
+      <NavigationClient position="sticky" session={session}/>
 
       <div className="mx-auto grid max-w-7xl items-start gap-6 px-4 py-5 sm:px-6 sm:py-8 lg:grid-cols-[232px_minmax(0,1fr)] xl:gap-8">
         <aside className="sticky top-28 hidden max-h-[calc(100dvh-8rem)] overflow-y-auto lg:block">

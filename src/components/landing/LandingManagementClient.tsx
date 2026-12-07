@@ -35,7 +35,7 @@ const donationFields: TextField[] = [
   { key: "pixBeneficiary", label: "Nome do beneficiário", max: 180 },
 ];
 
-export default function LandingManagementClient({ initialData }: { initialData: LandingDocument }) {
+export default function LandingManagementClient({ initialData,broadcastGroups=[] }: { initialData: LandingDocument;broadcastGroups?:{id:string;label:string}[] }) {
   const [published, setPublished] = useState(initialData);
   const [draft, setDraft] = useState(initialData.settings);
   const [busy, setBusy] = useState(false);
@@ -128,8 +128,8 @@ export default function LandingManagementClient({ initialData }: { initialData: 
     <header className="space-y-2"><h1 className="text-2xl font-bold">Página inicial</h1><p className="text-sm text-muted-foreground">Personalize a apresentação da igreja. Ao salvar, as alterações aparecem imediatamente no site. As fotos da landing, da história e do login são independentes. Os dados da loja são gerenciados separadamente.</p></header>
     <form onSubmit={save} className="space-y-6">
       <fieldset disabled={busy || uploading} className="space-y-6 disabled:opacity-70">
+        <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-6"><h2 className="text-lg font-semibold">Equipe responsável pelas transmissões</h2><p className="text-sm text-muted-foreground">Vincule o subgrupo Transmissão do ministério Gênesis. Os integrantes ativos e o líder desse grupo terão acesso à área de transmissão no dashboard.</p><label htmlFor="landing-broadcastGroupId" className="grid gap-2 text-sm font-medium">Subgrupo responsável<select id="landing-broadcastGroupId" className="min-h-11 w-full rounded-xl border bg-background px-3 text-sm" value={draft.broadcastGroupId??""} onChange={event=>update("broadcastGroupId",event.target.value||null)}><option value="">Somente administradores</option>{broadcastGroups.map(group=><option key={group.id} value={group.id}>{group.label}</option>)}</select></label><a href="/dashboard/transmission" className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline">Abrir gestão de transmissões e últimos cultos</a></section>
         <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-6"><h2 className="text-lg font-semibold">Abertura da página</h2><p className="text-sm text-muted-foreground">Configure a foto desta área em Aparência → Abertura da landing.</p>{fields([{key:"heroTitle",label:"Título de boas-vindas",required:true,max:180},{key:"heroDescription",label:"Mensagem de boas-vindas",multiline:true,required:true,max:600}])}</section>
-        <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-6"><h2 className="text-lg font-semibold">Assistir online</h2>{fields([{key:"watchTitle",label:"Título da transmissão",required:true,max:180},{key:"watchDescription",label:"Mensagem da transmissão",multiline:true,max:2000},{key:"watchUrl",label:"Link ou iframe da transmissão do YouTube",multiline:true,max:2000},{key:"watchArchive",label:"Últimos cultos (título | link do YouTube, um por linha)",multiline:true,max:12000}])}<p className="text-sm text-muted-foreground">Cole o link do YouTube ou o código iframe fornecido por ele. O site usa apenas o endereço seguro do vídeo. Deixe vazio enquanto a transmissão não estiver definida.</p></section>
         <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-6"><h2 className="text-lg font-semibold">Identidade e apresentação</h2>{fields(identityFields)}</section>
         <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-6"><h2 className="text-lg font-semibold">Aparência</h2>
           <p className="text-sm text-muted-foreground">Cada área tem sua própria foto. Alterar uma imagem não modifica as demais.</p>

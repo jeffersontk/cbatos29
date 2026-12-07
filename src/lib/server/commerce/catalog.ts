@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Enterprise, StoreProduct } from "../../commerce/types";
 import { getRow, identifier, instant, now, previous, type Input } from "../activities/shared";
-import { run } from "../db";
+import { one, run } from "../db";
 import { findMember, type Actor } from "../records";
 import { boolean, choice, emailAddress, field, phoneNumber, requireAccess, valid } from "../validation";
 import { managesStore } from "./snapshot";
@@ -141,5 +141,23 @@ export function verifyMembership(actor: Actor, input: Input) {
     Number(verified),
     member.id,
   );
+  if (verified) run("UPDATE entrepreneur_requests SET status='approved' WHERE memberId=? AND status='pending'", member.id);
   return member.id;
+}
+
+export function requestEntrepreneur(actor: Actor) {
+  requireAccess(actor.member.churchMember && !actor.member.entrepreneurVerified);
+  run("INSERT INTO entrepreneur_requests(memberId,status,createdAt) VALUES(?,'pending',?) ON CONFLICT(memberId) DO UPDATE SET status='pending',createdAt=excluded.createdAt WHERE entrepreneur_requests.status<>'pending'", actor.id, now());
+  return actor.id;
+}
+export function reviewEntrepreneur(actor: Actor, input: Input) {
+  requireAccess(actor.admin);
+  const id = identifier(input.id);
+  const decision = choice(input.decision, ['approved','rejected'] as const, 'a decisão');
+  valid(!!one("SELECT memberId FROM entrepreneur_requests WHERE memberId=? AND status='pending'", id), 'Solicitação não está pendente.');
+  const member = findMember(id);
+  valid(!member.archived && !!member.churchMember, 'É necessário vínculo ativo com a igreja.');
+  run('UPDATE members SET entrepreneurVerified=? WHERE id=?', Number(decision==='approved'), id);
+  run('UPDATE entrepreneur_requests SET status=? WHERE memberId=?', decision, id);
+  return id;
 }

@@ -366,3 +366,24 @@ test("personal mode excludes archived resources held only as an instructor or ma
   assert.equal(view(teacher, "member").classes.length, 0);
   assert.equal(view(leader, "member").ministries.length, 0);
 });
+
+
+test("event feedback opens only after the event and authors control their own comments", () => {
+  const saved=act(admin,"event.save",{event:{title:"Encontro concluído",location:"Igreja",description:"Comunhão",startAt:"2020-01-01T12:00:00Z",endAt:"2020-01-01T14:00:00Z",capacity:30,status:"published",visibility:"members"}});
+  const event=saved.data.events.find(row=>row.title==="Encontro concluído")!;
+  const result=act(person,"event.comment",{eventId:event.id,body:"Foi uma ótima experiência!"},"member");
+  const comment=result.data.eventComments![0];
+  assert.equal(comment.authorName,person.name);
+  assert.equal(comment.canDelete,true);
+  assert.equal(view(other,"member").eventComments![0].canDelete,false);
+  assert.equal(publicView().eventComments!.length,0);
+  assert.throws(()=>act(other,"event.comment.remove",{id:comment.id}));
+  assert.throws(()=>act(person,"event.comment",{eventId:event.id,body:" "}));
+  assert.throws(()=>act(person,"event.comment",{eventId:event.id,body:"x".repeat(1001)}));
+  const future=act(admin,"event.save",{event:{title:"Encontro futuro",location:"Igreja",startAt:"2099-01-01T12:00:00Z",endAt:"2099-01-01T14:00:00Z",capacity:30,status:"published",visibility:"public"}}).data.events.find(row=>row.title==="Encontro futuro")!;
+  assert.throws(()=>act(person,"event.comment",{eventId:future.id,body:"Ainda não aconteceu"}));
+  act(admin,"event.cancel",{id:event.id});
+  assert.equal(view(person,"member").eventComments!.length,0);
+  assert.throws(()=>act(person,"event.comment",{eventId:event.id,body:"Cancelado"}));
+  act(person,"event.comment.remove",{id:comment.id});
+});

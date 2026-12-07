@@ -27,6 +27,13 @@ export default function EnterpriseManagementClient({ initialData }: { initialDat
         <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void manager.refresh()}><RefreshCw aria-hidden="true" className="h-4 w-4" />Atualizar</Button>
       </div>
       <CommerceFeedback busy={busy} feedback={feedback} />
+      <section aria-labelledby="entrepreneur-requests" className="glass-panel space-y-4 rounded-xl border p-5">
+        <h2 id="entrepreneur-requests" className="text-xl font-semibold">Solicitações de empreendedores</h2>
+        {!data.entrepreneurRequests?.length ? <p className="text-sm text-muted-foreground">Nenhuma solicitação pendente.</p> : <PaginatedList items={data.entrepreneurRequests} label="Solicitações de empreendedores">{items => <div className="space-y-3">{items.map(request => <div key={request.memberId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+          <div><p className="font-semibold">{request.name}</p><p className="text-sm text-muted-foreground">{request.email}</p></div>
+          <div className="flex gap-2"><Button disabled={busy} onClick={() => void manager.run("entrepreneur.review", {id:request.memberId,decision:"approved"})}>Aprovar</Button><Button variant="outline" disabled={busy} onClick={() => void manager.run("entrepreneur.review", {id:request.memberId,decision:"rejected"})}>Recusar</Button></div>
+        </div>)}</div>}</PaginatedList>}
+      </section>
       {!data.enterprises.length ? <p className="rounded-2xl border border-dashed p-5 text-sm text-muted-foreground">Ainda não há negócios cadastrados.</p> : (
         <PaginatedList items={data.enterprises} label="Negócios cadastrados">{pageItems => <div className="grid gap-4 xl:grid-cols-2">
           {pageItems.map(enterprise => (

@@ -25,14 +25,16 @@ test("admin editor offers a separate preview and explicit publication with no in
   for(const key of ["imageId","aboutImageId","historyImageId","loginBackgroundId","loginPanelId"]) assert.match(markup,new RegExp(`id="landing-${key}-upload"`));
   for(const key of ["imagePreset","aboutImagePreset","historyImagePreset","loginBackgroundPreset","loginPanelPreset"]) assert.match(markup,new RegExp(`name="${key}"`));
   assert.match(markup,/até 10 MB/);
+  assert.doesNotMatch(markup,/id="landing-watchUrl"/);
+  assert.match(markup,/id="landing-broadcastGroupId"/);
+  assert.match(markup,/href="\/dashboard\/transmission"/);
 });
 
-test("login renders separate configured background and panel images",()=>{
+test("login renders the configured background in the current centered form layout",()=>{
   const {default:AuthShell}=requireAsset("../src/components/auth/AuthShell") as typeof import("../src/components/auth/AuthShell");
-  const markup=renderToStaticMarkup(createElement(AuthShell,{currentSession:null,glass:true,loginAppearance:{...landingDefaults,loginBackgroundId:"11111111-1111-4111-8111-111111111111",loginPanelId:"22222222-2222-4222-8222-222222222222",loginPanelAlt:"Foto lateral própria"}},createElement("p",null,"Formulário")));
+  const markup=renderToStaticMarkup(AuthShell({currentSession:null,glass:true,children:createElement("p",null,"Formulário"),loginAppearance:{...landingDefaults,loginBackgroundId:"11111111-1111-4111-8111-111111111111",loginPanelId:"22222222-2222-4222-8222-222222222222",loginPanelAlt:"Foto lateral própria"}}));
   assert.match(markup,/src="\/api\/landing\/image\/11111111-1111-4111-8111-111111111111"/);
-  assert.match(markup,/src="\/api\/landing\/image\/22222222-2222-4222-8222-222222222222"/);
-  assert.match(markup,/alt="Foto lateral própria"/);
+  assert.match(markup,/Formulário/);
 });
 
 test("editor labels published values and keeps optional address and Pix fields optional", () => {

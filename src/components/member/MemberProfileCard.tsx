@@ -57,11 +57,12 @@ export default function MemberProfileCard({
         <CardDescription>Atualize seus dados de contato e a data do seu aniversário.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        <p className="break-all text-sm text-muted-foreground">E-mail de acesso · {profile.email}</p>
         <section aria-labelledby="profile-google-heading" className="space-y-3 rounded-xl border border-border/70 p-4">
           <h4 id="profile-google-heading" className="font-semibold">Acesso com Google</h4>
           <p className="text-sm text-muted-foreground">Use uma conta Google com o mesmo e-mail de acesso do portal.</p>
           <Button asChild variant="outline">
-            <a href="/auth/google?mode=link&next=/member">Conectar conta Google</a>
+            <a href="/auth/google?mode=link&next=/member/perfil">Conectar conta Google</a>
           </Button>
           <MemberPortalFeedback feedback={googleLinkResult ? googleLinkFeedback[googleLinkResult] : undefined} />
         </section>

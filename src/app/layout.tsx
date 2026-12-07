@@ -1,3 +1,5 @@
+import NavigationSettingsProvider from "@/components/NavigationSettings";
+import {getLandingDocument} from "@/lib/server/landing";
 import type { Metadata } from "next";
 import "@fontsource/roboto/400.css";
 import "@fontsource/roboto/500.css";
@@ -16,9 +18,10 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const {settings}=getLandingDocument();
   return (
     <html lang="pt-BR">
-      <body className="font-sans antialiased">{children}</body>
+      <body className="system-glass font-sans antialiased"><NavigationSettingsProvider settings={{branding:{name:settings.siteName,subtitle:settings.siteSubtitle},showDonation:settings.donationEnabled}}>{children}</NavigationSettingsProvider></body>
     </html>
   );
 }

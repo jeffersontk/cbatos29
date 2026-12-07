@@ -19,10 +19,10 @@ export default async function MemberPage({
   }
 
   const { google } = await searchParams;
-  const googleLinkResult = google === "linked" || google === "failed" || google === "config" ? google : undefined;
+  if (google === "linked" || google === "failed" || google === "config") redirect(`/member/perfil?google=${google}`);
   const snapshot = await getCommunitySnapshot(session, "member");
 
   const activityData = getActivitySnapshot(await getAuthToken(), "member");
   const commerceData = getCommerceSnapshot(await getAuthToken(), "member");
-  return <MemberDashboardClient snapshot={snapshot} session={session} googleLinkResult={googleLinkResult} activityData={activityData} commerceData={commerceData} />;
+  return <MemberDashboardClient snapshot={snapshot} session={session} activityData={activityData} commerceData={commerceData} />;
 }

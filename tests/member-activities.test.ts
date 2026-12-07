@@ -2,17 +2,23 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import MemberEbdDetailsClient from "../src/components/member/MemberEbdDetailsClient";
+import MemberPrivacyCard from "../src/components/member/MemberPrivacyCard";
 import MemberActivitiesClient from "../src/components/member/MemberActivitiesClient";
 import type { ActivitySnapshot } from "../src/lib/activities/types";
 
 const empty: ActivitySnapshot = { people: [], classes: [], enrollments: [], lessons: [], attendance: [], materials: [], ministries: [], interests: [], volunteers: [], assignments: [], events: [], registrations: [], manualEntries: [], calendar: [], birthdayVisible: false };
 
-test("member activities show useful empty states and private birthday consent", () => {
+test("member activities keep empty states and move birthday consent into profile", () => {
   const html = renderToStaticMarkup(React.createElement(MemberActivitiesClient, { initialData: empty, birthday: "" }));
   assert.match(html, /Nenhuma turma/);
   assert.match(html, /Nenhum evento/);
   assert.match(html, /Nenhum ministério/);
-  assert.match(html, /aniversário/);
+  assert.doesNotMatch(html, /Mostrar meu aniversário/);
+  assert.doesNotMatch(html, /Minhas escalas/);
+  const privacy = renderToStaticMarkup(React.createElement(MemberPrivacyCard, {initialData: empty, birthday: ""}));
+  assert.match(privacy, /Mostrar meu aniversário/);
+  assert.match(privacy, /disabled=""/);
   assert.doesNotMatch(html, /Pagamento|R\$/);
 });
 
@@ -46,7 +52,36 @@ test("early check-in does not inflate frequency and manual absence cannot be sel
       { lessonId: "l3", memberId: "me", memberName: "Membro", present: false, recordedAt: "2026-11-25T14:55:00Z" },
     ],
   };
-  const html = renderToStaticMarkup(React.createElement(MemberActivitiesClient, { initialData: data, birthday: "", initialNow: current }));
+  const html = renderToStaticMarkup(React.createElement(MemberEbdDetailsClient, { initialData: {...data, generatedAt: current}, classId: "c1" }));
   assert.match(html, /100% de frequência/);
   assert.doesNotMatch(html, /Código informado pelo professor/);
+});
+
+
+test("serving members see their schedule ahead of events and EBD", () => {
+  const data: ActivitySnapshot = {...empty, volunteers: [{id:"v",ministryId:"m",memberId:"me",memberName:"Membro",role:"Som",active:true}]};
+  const html = renderToStaticMarkup(React.createElement(MemberActivitiesClient, {initialData:data}));
+  assert.ok(html.indexOf('id="member-serving"') < html.indexOf('id="member-events"'));
+  assert.ok(html.indexOf('id="member-events"') < html.indexOf('id="member-ebd"'));
+  const privacy = renderToStaticMarkup(React.createElement(MemberPrivacyCard, {initialData: {...empty,birthdayVisible:true},birthday:""}));
+  assert.doesNotMatch(privacy, /disabled=""/);
+  assert.match(privacy, /checked=""/);
+});
+
+
+test("EBD cards link to details without expanding lessons and ministry interest needs no input", () => {
+  const data: ActivitySnapshot = {...empty,
+    classes: [{id:"class", name:"Turma",description:"Estudos",teacherId:"teacher",teacherName:"Docente",capacity:20,enrolled:1,room:"Sala",visibility:"members",archived:false}],
+    enrollments: [{id:"en",classId:"class",memberId:"me",memberName:"Membro",status:"active"}],
+    ministries: [{id:"ministry",name:"Louvor",description:"Música",leaderId:"leader",leaderName:"Líder",openRoles:[],archived:false,volunteers:0}]
+  };
+  const html = renderToStaticMarkup(React.createElement(MemberActivitiesClient,{initialData:data}));
+  assert.match(html, /href="\/member\/ebd\/class"/);
+  assert.match(html, /Ver detalhes/);
+  assert.match(html, /Quero servir/);
+  assert.doesNotMatch(html, /Sua disponibilidade|<textarea|Cancelar matrícula|Aulas e presença|Materiais da turma|Presenças:/);
+  const details = renderToStaticMarkup(React.createElement(MemberEbdDetailsClient,{initialData:data,classId:"class"}));
+  assert.match(details, /Aulas e presença/);
+  assert.match(details, /Materiais da turma/);
+  assert.match(details, /Cancelar matrícula/);
 });
