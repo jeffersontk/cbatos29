@@ -5,6 +5,12 @@ visita, pode selecionar vários ministérios e uma célula, informar que ainda n
 participa ou adiar. Ao salvar, a conclusão fica registrada e o formulário deixa
 de aparecer. Ao adiar, ele poderá aparecer na próxima visita.
 
+O formulário apresenta três etapas: Ministérios, Célula e Conferência. As listas
+têm busca sem distinção de acentos; células podem ser encontradas pelo nome,
+bairro ou liderança. As seleções permanecem ao buscar e voltar. A conferência
+permite revisar e alterar as escolhas antes da gravação final. Listas com rolagem
+e botões separados do conteúdo mantêm o fluxo utilizável no celular.
+
 As escolhas são autodeclarações: ministérios recebem um registro de interesse e
 a célula recebe uma solicitação pelo fluxo existente. A liderança confirma os
 vínculos. Isso não concede cargos, acesso administrativo ou membresia verificada.
@@ -28,6 +34,6 @@ A migração 14 cria `member_onboarding`, mantendo o banco existente. O endpoint
 atual. A transação é atômica e idempotente. As permissões e o escopo da célula são
 recalculados no servidor.
 
-Verificação: 183 testes automatizados, 36 cenários HTTP em banco temporário,
+Verificação: 184 testes automatizados, 36 cenários HTTP em banco temporário,
 lint e build. O primeiro acesso com múltiplos ministérios e a lista da célula
 também foram verificados na interface com contas fictícias locais.
