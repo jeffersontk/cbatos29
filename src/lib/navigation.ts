@@ -18,7 +18,7 @@ export function siteNavigation(session:AppSession|null, authenticated=Boolean(se
   ];
   const groups = [{label:"Explorar",items:[{href:"/calendar",label:"Agenda da igreja"},{href:"/loja",label:"Loja e eventos"},{href:"/empreendedores",label:"Vitrine de negócios"}]}];
   if (authenticated) {
-    groups.push({label:"Minha conta",items:[{href:"/member",label:"Meu portal"},{href:"/member/perfil",label:"Meu perfil e família"},{href:"/member#member-orders",label:"Meus pedidos e ingressos"},{href:"/empreendedores/meus-negocios",label:"Meus negócios"}]});
+    groups.push({label:"Minha conta",items:[{href:"/member",label:"Meu portal"},{href:"/member/perfil",label:"Meu perfil e família"},{href:"/member/celulas",label:"Células"},{href:"/member#member-ebd",label:"EBD"},{href:"/member#member-events",label:"Eventos"},{href:"/calendar",label:"Calendário"},{href:"/member/pedidos",label:"Meus pedidos e ingressos"},{href:"/empreendedores/meus-negocios",label:"Meus negócios"}]});
     const management = managementNavigation.filter(item=>canAccessDashboardPath(session,item.href));
     if(management.length) groups.push({label:"Gestão",items:management});
   }

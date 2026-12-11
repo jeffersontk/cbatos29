@@ -453,7 +453,7 @@ async function main() {
     const configured=(await (await get("/api/landing",adminToken)).json()).data;
     assert.equal((await fetch(base+"/api/landing",{method:"PUT",headers:{Cookie:cookie(adminToken),Origin:base,"Content-Type":"application/json"},body:JSON.stringify({revision:configured.revision,settings:{...configured.settings,broadcastGroupId:group.id}})})).status,200);
     assert.equal((await get("/dashboard/transmission",memberToken)).status,200);
-    assert.equal((await get("/dashboard",memberToken)).status,200);
+    assert.equal((await get("/dashboard",memberToken)).status,307);
     assert.equal((await get("/api/landing",memberToken)).status,403);
     const broadcast=(await (await get("/api/broadcast",memberToken)).json()).data;
     const broadcastWrite=(settings:unknown)=>fetch(base+"/api/broadcast",{method:"PUT",headers:{Cookie:cookie(memberToken),Origin:base,"Content-Type":"application/json"},body:JSON.stringify({revision:broadcast.revision,settings})});
@@ -497,6 +497,43 @@ async function main() {
     assert.equal((await activity(memberToken,"event.comment.remove",{id:eventComment.id})).status,200);
     checked("Comentários de eventos encerrados preservam autoria e restringem remoção");
 
+    for(const path of ["/dashboard","/dashboard/members","/dashboard/events","/dashboard/calendar"]) {
+      const denied=await get(path,localFirst.token);
+      assert.equal(denied.status,307,path);
+      assert.equal(new URL(denied.headers.get("location")!,base).pathname,"/member");
+    }
+    assert.equal((await get("/dashboard/cells",localFirst.token)).status,200);
+    assert.equal((await activity(localFirst.token,"event.save",{event:{}})).status,403);
+    checked("Líder de célula acessa somente a gestão das suas células e não cria eventos pela API");
+    const newcomer=await hierarchyPerson("Onboarding","member_common");
+    assert.equal((await get("/api/onboarding")).status,401);
+    const initialOnboarding=(await (await get("/api/onboarding",newcomer.token)).json()).data;
+    assert.equal(initialOnboarding.completed,false);
+    const onboardingBody=JSON.stringify({ministryIds:[ministry.id,media.id],cellId:pair.id});
+    const submitOnboarding=()=>fetch(base+"/api/onboarding",{method:"POST",headers:{Cookie:cookie(newcomer.token),Origin:base,"Content-Type":"application/json"},body:onboardingBody});
+    assert.equal((await submitOnboarding()).status,200);
+    const onboardingResult=await submitOnboarding();assert.equal(onboardingResult.status,200);
+    assert.equal((await onboardingResult.json()).data.completed,true);
+    const freshPersonal=(await (await get("/api/community?view=member",newcomer.token)).json()).data;
+    assert.deepEqual(freshPersonal.members[0].roles,["member_common"]);
+    assert.equal(freshPersonal.members[0].cellId,null);
+    assert.equal(freshPersonal.requests.filter((r:{status:string})=>r.status==="pending").length,1);
+    const newcomerActivities=(await (await get("/api/activities?view=member",newcomer.token)).json()).data;
+    assert.equal(newcomerActivities.interests.length,2);
+    assert.equal(newcomerActivities.volunteers.length,0);
+    assert.equal((await get("/member/celulas",newcomer.token)).status,200);
+    assert.equal((await get("/member/pedidos",newcomer.token)).status,200);
+    checked("Onboarding aceita vários ministérios e célula, é idempotente e não concede vínculos nem papéis");
+    assert.equal((await post(adminToken,"cell.review",{id:freshPersonal.requests[0].id,approved:true})).status,200);
+    const roster=(await (await get("/api/community?view=member",newcomer.token)).json()).data;
+    assert.equal(roster.members.length,1);
+    assert.equal(roster.canManageOwnCells,false);
+    assert.ok(roster.cellParticipants.some((p:{id:string})=>p.id===newcomer.id));
+    for(const participant of roster.cellParticipants) {
+      assert.equal(participant.cellId,pair.id);
+      assert.deepEqual(Object.keys(participant).sort(),["cellId","id","isLeader","name"]);
+    }
+    checked("Membro recebe apenas nomes da própria célula, com indicação de liderança e sem dados privados");
     console.log(`${checks} verificações HTTP concluídas; banco temporário independente.`);
   } catch (error) {
     console.error(logs);

@@ -58,6 +58,8 @@ export interface AuditEntry {
   createdAt: string;
 }
 export interface CommunitySnapshot {
+  cellParticipants?: Array<{id:string;name:string;cellId:string;isLeader:boolean}>;
+  canManageOwnCells?: boolean;
   cellLeaderCandidates?:Array<{id:string;name:string;email?:string}>;
   networks?: CellNetwork[];
   cellLeadership?: {canCreateCells:boolean;canAssignLeaders:boolean;canManageNetworks:boolean;managedCellIds:string[]};

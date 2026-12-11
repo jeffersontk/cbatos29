@@ -106,3 +106,28 @@ test("members without a cell retain discovery and neighborhood search", () => {
   assert.match(markup, /Encontrar uma célula/);
   assert.doesNotMatch(markup, /Solicitar transferência/);
 });
+
+
+test("cell participants are restricted to the current cell and paginated with names only", () => {
+  const markup = renderPortal({ cellParticipants: [
+    ...Array.from({length: 11}, (_, index) => ({id: "person-" + index, name: "Integrante " + index, cellId: cell.id, isLeader: index === 0})),
+    {id: "outsider", name: "Pessoa de outra célula", cellId: anotherCell.id, isLeader: false},
+  ] });
+  assert.match(markup, /Integrante 0/);
+  assert.match(markup, /Integrante 9/);
+  assert.doesNotMatch(markup, /Integrante 10|Pessoa de outra célula|person-0/);
+  assert.match(markup, /Próxima página de Integrantes da minha célula/);
+  assert.doesNotMatch(markup, /Gerenciar minhas células/);
+  assert.match(renderPortal({canManageOwnCells: true}), /href="\/dashboard\/cells"[^>]*>Gerenciar minhas células/);
+});
+
+test("the cells view reuses the cell widget and home exposes the three portal destinations", () => {
+  const snapshot: CommunitySnapshot = {members: [member], cells: [cell], family: [], requests: [], expansionRequests: [], profileChanges: [], audit: []};
+  const cellsMarkup = renderToStaticMarkup(createElement(MemberDashboardClient, {session, snapshot, view: "cells"}));
+  assert.match(cellsMarkup, /Minha célula/);
+  assert.doesNotMatch(cellsMarkup, /Salvar perfil|Adicionar familiar|Atividades do membro/);
+  const home = renderToStaticMarkup(createElement(MemberDashboardClient, {session, snapshot}));
+  assert.match(home, /href="\/member\/celulas"[^>]*>Células/);
+  assert.match(home, /href="\/member#member-events"[^>]*>Eventos e calendário/);
+  assert.match(home, /href="\/member#member-ebd"[^>]*>EBD/);
+});

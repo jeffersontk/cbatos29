@@ -70,10 +70,21 @@ export function getPublicCells() {
 }
 export function snapshot(actor: Actor, view?: "member"): CommunitySnapshot {
   const { id } = actor;
+  const actorManaged = managedCellIds(actor);
+  const canManageOwnCells = actor.member.approved && (actor.admin || actor.generalCellLeader || Boolean(one(
+    "SELECT 1 FROM cells WHERE archived=0 AND id IN (SELECT value FROM json_each(?)) LIMIT 1", JSON.stringify(actorManaged),
+  )));
+  const cellParticipants = actor.member.approved && actor.member.cellId
+    ? all<{id:string;name:string;cellId:string;isLeader:number}>(`SELECT m.id,m.name,m.cellId,
+        CASE WHEN m.id=c.leaderId OR m.id=c.coLeaderId THEN 1 ELSE 0 END isLeader
+        FROM members m JOIN cells c ON c.id=m.cellId
+        WHERE c.id=? AND c.archived=0 AND m.archived=0 ORDER BY m.name COLLATE NOCASE`, actor.member.cellId)
+      .map(row => ({...row,isLeader:Boolean(row.isLeader)}))
+    : [];
   const admin = !view && actor.admin;
   const memberManager = !view && actor.memberManager;
   const cellLeader = !view && actor.cellLeader;
-  const managed = view ? [] : managedCellIds(actor);
+  const managed = view ? [] : actorManaged;
   const scope = JSON.stringify(managed);
   const scoped = !memberManager;
   const memberCondition = memberManager ? "1" : cellLeader
@@ -95,6 +106,7 @@ export function snapshot(actor: Actor, view?: "member"): CommunitySnapshot {
       return {...n,coordinatorIds:coordinators.map(c=>c.id),coordinatorNames:coordinators.map(c=>c.name)};
     });
   return {
+    cellParticipants, canManageOwnCells,
     networks,
     cellLeaderCandidates:!view&&(actor.admin||actor.generalCellLeader||actor.networkCoordinator)?all<{id:string;name:string}>(`SELECT m.id,m.name FROM members m WHERE m.archived=0 AND m.approved=1
       AND EXISTS(SELECT 1 FROM json_each(m.roles) WHERE value IN ('cell_leader','admin'))

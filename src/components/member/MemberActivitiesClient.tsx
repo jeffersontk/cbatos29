@@ -27,7 +27,7 @@ function MemberMinistry({ item, manager }: { item: MinistryRecord; manager: Acti
   </article>;
 }
 
-export default function MemberActivitiesClient({ initialData, initialNow = 0 }: { initialData: ActivitySnapshot; birthday?: string; initialNow?: number }) {
+export default function MemberActivitiesClient({ initialData, initialNow = 0, showMinistries = true }: { initialData: ActivitySnapshot; birthday?: string; initialNow?: number; showMinistries?:boolean }) {
   const [now, setNow] = useState(initialNow);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
   const manager = useActivityData(initialData, "member");
@@ -53,7 +53,9 @@ export default function MemberActivitiesClient({ initialData, initialNow = 0 }: 
         </article>;
       })}</div>}</PaginatedList>}</CardContent></Card>
       <Card id="member-ebd" className="min-w-0 xl:col-span-2"><CardHeader><CardTitle className="flex items-center gap-2"><BookOpen className="h-5 w-5 text-primary" />Minha EBD</CardTitle><CardDescription>Matricule-se nas turmas disponíveis e acompanhe suas aulas.</CardDescription></CardHeader><CardContent className="space-y-4">{!data.classes.filter(item => !item.archived).length && <p className="text-sm text-muted-foreground">Nenhuma turma disponível no momento.</p>}{<PaginatedList items={data.classes.filter(item => !item.archived)} label="Turmas" alwaysShow>{pageItems => <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">{pageItems.map(item => <MemberClass key={item.id} item={item} manager={manager} now={now} />)}</div>}</PaginatedList>}</CardContent></Card>
+      {showMinistries && (
       <Card id="member-ministries" className="min-w-0 xl:col-span-2"><CardHeader><CardTitle className="flex items-center gap-2"><HeartHandshake className="h-5 w-5 text-primary" />Meus ministérios</CardTitle></CardHeader><CardContent className="space-y-4">{!data.ministries.filter(item => !item.archived).length && <p className="text-sm text-muted-foreground">Nenhum ministério disponível no momento.</p>}{<PaginatedList items={data.ministries.filter(item => !item.archived)} label="Ministérios" alwaysShow>{pageItems => <div className="grid items-stretch gap-3 md:grid-cols-2 xl:grid-cols-3">{pageItems.map(item => <MemberMinistry key={item.id} item={item} manager={manager} />)}</div>}</PaginatedList>}</CardContent></Card>
+      )}
     </div>
     <Card><CardHeader><CardTitle className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-primary" />Minha agenda</CardTitle><CardDescription>Próximos 90 dias, com atividades visíveis para você. Horários de Brasília.</CardDescription></CardHeader><CardContent className="space-y-5">
       {!data.calendar.length && <p className="text-sm text-muted-foreground">Nenhuma atividade no período.</p>}

@@ -54,12 +54,12 @@ const dashboardRouteRules: Array<{ prefix: string; roles: AppUserRole[] }> = [
   { prefix: "/dashboard/store", roles: ["admin", "store_manager"] },
   { prefix: "/dashboard/entrepreneurs", roles: ["admin"] },
   { prefix: "/dashboard/ministries", roles: ["admin", "ministries_general_leader", "ministry_leader", "ministry_subleader"] },
-  { prefix: "/dashboard/members", roles: ["admin", "ministry_leader", "cell_leader", "cells_general_leader", "network_coordinator"] },
+  { prefix: "/dashboard/members", roles: ["admin", "ministry_leader", "cells_general_leader", "network_coordinator"] },
   { prefix: "/dashboard/ebd", roles: ["admin", "ebd_teacher"] },
-  { prefix: "/dashboard/events", roles: ["admin", "ministry_leader", "cell_leader", "ebd_teacher", "cells_general_leader", "network_coordinator"] },
+  { prefix: "/dashboard/events", roles: ["admin", "ministry_leader", "ebd_teacher", "cells_general_leader", "network_coordinator"] },
   { prefix: "/dashboard/cells", roles: ["admin", "cell_leader", "cells_general_leader", "network_coordinator"] },
-  { prefix: "/dashboard/calendar", roles: managementRoles },
-  { prefix: "/dashboard", roles: managementRoles },
+  { prefix: "/dashboard/calendar", roles: managementRoles.filter(role => role !== "cell_leader") },
+  { prefix: "/dashboard", roles: ["admin"] },
 ];
 
 export function normalizeRoles(roles: AppUserRole[]) {
@@ -157,7 +157,6 @@ export function getRoleLabels(roles: AppUserRole[]) {
 
 export function canAccessDashboardPath(session: AppSession | null, pathname: string) {
   if(pathname==="/dashboard/transmission" || pathname.startsWith("/dashboard/transmission/")) return !!session && (session.roles.includes("admin") || !!session.canManageBroadcast);
-  if(pathname==="/dashboard" && (session?.canManageBroadcast || session?.canManageMinistries)) return true;
   if((pathname==="/dashboard/ministries" || pathname.startsWith("/dashboard/ministries/")) && session?.canManageMinistries) return true;
   if (!hasDashboardAccess(session)) {
     return false;
@@ -175,7 +174,7 @@ export function canAccessDashboardPath(session: AppSession | null, pathname: str
 }
 
 export function getDefaultRedirectForSession(session: AppSession) {
-  return hasDashboardAccess(session) ? "/dashboard" : "/member";
+  return hasAnyRole(session, ["admin"]) ? "/dashboard" : "/member";
 }
 
 export function sanitizeRedirectPath(path: FormDataEntryValue | string | null | undefined, fallback: string) {

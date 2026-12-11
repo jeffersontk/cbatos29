@@ -1,13 +1,14 @@
 import { redirect } from "next/navigation";
 import DashboardHome from "@/components/dashboard/DashboardHome";
 import { getAuthSession, getAuthToken } from "@/lib/auth/server";
-import { canAccessDashboardPath } from "@/lib/auth/session";
+import { canAccessDashboardPath, getDefaultRedirectForSession } from "@/lib/auth/session";
 import { getCommunitySnapshot } from "@/lib/server/community";
 import { getCommerceSnapshot } from "@/lib/server/commerce";
 
 export default async function DashboardPage() {
   const session = await getAuthSession();
   if (!session) redirect("/login");
+  if (!canAccessDashboardPath(session, "/dashboard")) redirect(getDefaultRedirectForSession(session));
   const data = getCommunitySnapshot(session);
   const orders = canAccessDashboardPath(session,"/dashboard/store")
     ? getCommerceSnapshot(await getAuthToken()).orders : [];

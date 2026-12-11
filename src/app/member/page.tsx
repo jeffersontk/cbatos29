@@ -5,7 +5,6 @@ import { getAuthSession, getAuthToken } from "@/lib/auth/server";
 import { hasMemberPortalAccess } from "@/lib/auth/session";
 import { getCommunitySnapshot } from "@/lib/server/community";
 import { getActivitySnapshot } from "@/lib/server/activities";
-import { getCommerceSnapshot } from "@/lib/server/commerce";
 
 export default async function MemberPage({
   searchParams,
@@ -23,6 +22,5 @@ export default async function MemberPage({
   const snapshot = await getCommunitySnapshot(session, "member");
 
   const activityData = getActivitySnapshot(await getAuthToken(), "member");
-  const commerceData = getCommerceSnapshot(await getAuthToken(), "member");
-  return <MemberDashboardClient snapshot={snapshot} session={session} activityData={activityData} commerceData={commerceData} />;
+  return <MemberDashboardClient snapshot={snapshot} session={session} activityData={activityData} />;
 }

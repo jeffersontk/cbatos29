@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import PaginatedList from "@/components/common/PaginatedList";
@@ -20,8 +21,10 @@ const requestStatuses = {
 const requestDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Sao_Paulo" });
 
 export default function MemberCellCard({
-  currentCell, cells, requests, approved, requestedSeats, busy, sending, feedback, requestCell,
+  currentCell, cells, requests, participants = [], canManageOwnCells = false, approved, requestedSeats, busy, sending, feedback, requestCell,
 }: {
+  participants?: { id: string; name: string; cellId: string; isLeader: boolean }[];
+  canManageOwnCells?: boolean;
   currentCell?: CommunityCell;
   cells: CommunityCell[];
   requests: CellJoinRequest[];
@@ -124,6 +127,11 @@ export default function MemberCellCard({
           )}
         </section>
 
+        {currentCell && <section className="space-y-2" aria-label="Integrantes da minha célula">
+          <h3 className="text-sm font-semibold">Integrantes da minha célula</h3>
+          <PaginatedList items={participants.filter(person => person.cellId === currentCell.id)} label="Integrantes da minha célula" resetKey={currentCell.id} alwaysShow>{people => <ul className="space-y-2">{people.map(person => <li key={person.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-sm"><span>{person.name}</span>{person.isLeader && <StatusBadge label="Liderança" tone="info" />}</li>)}</ul>}</PaginatedList>
+        </section>}
+        {canManageOwnCells && <Button asChild variant="outline"><Link href="/dashboard/cells">Gerenciar minhas células</Link></Button>}
         {requests.length > 0 && (
           <section className="space-y-2" aria-labelledby="cell-request-history">
             <h3 id="cell-request-history" className="text-sm font-semibold">Minhas solicitações</h3>

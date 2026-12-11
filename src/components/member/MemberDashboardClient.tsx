@@ -18,7 +18,7 @@ import { type PortalFeedback } from "./MemberPortalFeedback";
 import MemberActivitiesClient from "./MemberActivitiesClient";
 import type { ActivitySnapshot } from "@/lib/activities/types";
 import type { CommerceSnapshot } from "@/lib/commerce/types";
-import MemberCommerceClient from "./MemberCommerceClient";
+import OnboardingDialog from "./OnboardingDialog";
 
 type PortalMutation =
   | { action: "profile.save"; payload: { profile: Partial<CommunityMember> } }
@@ -39,7 +39,6 @@ export default function MemberDashboardClient({
   session,
   googleLinkResult,
   activityData,
-  commerceData,
   view = "home",
 }: {
   snapshot: CommunitySnapshot;
@@ -47,7 +46,7 @@ export default function MemberDashboardClient({
   googleLinkResult?: GoogleLinkResult;
   activityData?: ActivitySnapshot;
   commerceData?: CommerceSnapshot;
-  view?: "home" | "profile";
+  view?: "home" | "profile" | "cells";
 }) {
   const [community, setCommunity] = useState(snapshot);
   const [busySection, setBusySection] = useState<PortalSection | null>(null);
@@ -111,6 +110,7 @@ export default function MemberDashboardClient({
 
   return (
     <div className="glass-app-background min-h-screen">
+      <OnboardingDialog onCompleted={() => { void updateCommunity("refresh"); }} />
       <NavigationClient position="sticky" session={profile.approved ? {...session,roles:profile.roles} : {...session,roles:["member_common"],canManageBroadcast:false,canManageMinistries:false}} />
       <main className="mx-auto min-w-0 max-w-7xl space-y-6 px-4 py-5 sm:py-8">
         {view === "profile" ? <>
@@ -138,6 +138,8 @@ export default function MemberDashboardClient({
         </div>
         {activityData && <MemberPrivacyCard initialData={activityData} birthday={profile.birthday} />}
         <div id="minha-celula" className="scroll-mt-6"><MemberCellCard
+            participants={community.cellParticipants}
+            canManageOwnCells={community.canManageOwnCells}
             currentCell={currentCell}
             cells={cells}
             requests={requests}
@@ -148,13 +150,21 @@ export default function MemberDashboardClient({
             feedback={feedback.cell}
             requestCell={(cellId) => updateCommunity("cell", { action: "cell.request", payload: { cellId } })}
           /></div>
+        </> : view === "cells" ? <>
+          <h1 className="text-2xl font-semibold">Células</h1>
+          <MemberCellCard currentCell={currentCell} cells={cells} requests={requests} participants={community.cellParticipants} canManageOwnCells={community.canManageOwnCells} approved={profile.approved} requestedSeats={1 + linkedFamilyCount} busy={busy} sending={busySection === "cell"} feedback={feedback.cell} requestCell={(cellId) => updateCommunity("cell", { action: "cell.request", payload: { cellId } })} />
         </> : <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><h1 className="break-words text-2xl font-semibold sm:text-3xl">Olá, {profile.name.split(" ")[0]}</h1><p className="mt-1 text-sm text-muted-foreground">Acompanhe suas escalas, eventos e estudos.</p></div>
             <Button asChild variant="outline"><Link href="/member/perfil">Meu perfil e família</Link></Button>
           </div>
-        {activityData && <MemberActivitiesClient initialData={activityData} initialNow={activityData.generatedAt} />}
-        {commerceData && <MemberCommerceClient initialData={commerceData} />}
+        <nav aria-label="Acessos do portal" className="grid gap-3 sm:grid-cols-3">
+          <Button asChild variant="outline"><Link href="/member/celulas">Células</Link></Button>
+          <Button asChild variant="outline"><Link href="/member#member-events">Eventos e calendário</Link></Button>
+          <Button asChild variant="outline"><Link href="/member#member-ebd">EBD</Link></Button>
+        </nav>
+        {activityData && <MemberActivitiesClient showMinistries={false} initialData={activityData} initialNow={activityData.generatedAt} />}
+
         </>}
       </main>
     </div>

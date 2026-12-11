@@ -15,7 +15,7 @@ beforeEach(()=>{
 afterEach(()=>{closeDatabase();if(original===undefined)delete process.env.COMMUNITY_DB_PATH;else process.env.COMMUNITY_DB_PATH=original;});
 const input=()=>({settings:{...landingDefaults},revision:0});
 test("migration nine preserves landing tables and default document starts at revision zero",()=>{
-  assert.equal(database().prepare("PRAGMA user_version").get()?.user_version,13);
+  assert.equal(database().prepare("PRAGMA user_version").get()?.user_version,14);
   assert.equal(getLandingDocument().revision,0);
   assert.equal(getLandingDocument().updatedAt,null);
 });
