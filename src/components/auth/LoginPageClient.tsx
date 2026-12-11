@@ -19,13 +19,13 @@ export default function LoginPageClient({ currentSession, googleConfigured = fal
   const [state, action] = useActionState(loginAction, { status: "idle" } as AuthFormState);
   return <AuthShell currentSession={currentSession} glass loginAppearance={appearance}>
     <Card className="glass-auth-card w-full border-border/70 shadow-medium">
-      <CardHeader>
-        <div className="flex justify-between items-center">
+      <CardHeader className="px-5 pb-5 pt-6 sm:px-8 sm:pt-8">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <h1 className="text-3xl font-semibold tracking-tight">Entrar</h1>
           <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-xl  px-3 py-2 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><ArrowLeft className="size-4" aria-hidden="true"/>Voltar ao site</Link>
         </div>
         <CardDescription>Use seu e-mail e sua senha de acesso.</CardDescription></CardHeader>
-      <CardContent className="space-y-6">
+      <CardContent className="space-y-6 px-5 pb-6 sm:px-8 sm:pb-8">
         <GoogleAccessButton configured={googleConfigured} next={params.get("next") ?? "/"} error={params.get("googleError")} />
         <form action={action} className="space-y-4">
           <input type="hidden" name="next" value={params.get("next") ?? "/"} />
