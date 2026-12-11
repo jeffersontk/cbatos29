@@ -37,4 +37,3 @@ Cada entrega: reproduzir falha → implementar → testar cenário próprio/alhe
 
 ## Fechamento
 Implementação A–E e verificações automatizadas concluídas. F mantém conferência visual pendente; G mantém revisão independente/publicação pendentes. Evidências: [resultado](../../corrections-result-2026-12-11.md).
-

@@ -1,1 +1,1 @@
-export const ebdSchedule="Domingos às 9h00";
+export const ebdSchedule="Domingos às 9h00";
