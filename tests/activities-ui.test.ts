@@ -23,7 +23,7 @@ const initialData: ActivitySnapshot = {
   events: [{
     id: "event", title: "Encontro local", description: "", location: "Salão", startAt: "2026-12-20T14:00:00.000Z",
     endAt: "2026-12-20T15:00:00.000Z", capacity: 10, status: "published", visibility: "members",
-    registrations: 10, waiting: 2,
+    registrations: 10, waiting: 2, canManage:true,
   }],
   registrations: [],
 };

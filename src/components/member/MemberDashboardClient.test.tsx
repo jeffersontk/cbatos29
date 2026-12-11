@@ -63,7 +63,7 @@ test("the profile starts Google account linking and shows the result", () => {
   const snapshot: CommunitySnapshot = {
     members: [member], cells: [cell], family: [], requests: [], expansionRequests: [], profileChanges: [], audit: [],
   };
-  const props = { session, snapshot, view: "profile" as const, googleLinkResult: "linked" as const };
+  const props = { session, snapshot, view: "profile" as const, googleConfigured:true, googleLinkResult: "linked" as const };
   const markup = renderToStaticMarkup(createElement(MemberDashboardClient, props));
 
   assert.match(markup, /href="\/auth\/google\?mode=link&amp;next=\/member\/perfil"[^>]*>Conectar conta Google<\/a>/);
@@ -102,7 +102,7 @@ test("linked members see only their cell and open transfer choices on demand", (
 
 test("members without a cell retain discovery and neighborhood search", () => {
   const markup = renderPortal({members:[{...member,cellId:null,cell:""}]});
-  assert.match(markup, /Buscar por bairro/);
+  assert.match(markup, /Buscar por nome, bairro ou liderança/);
   assert.match(markup, /Encontrar uma célula/);
   assert.doesNotMatch(markup, /Solicitar transferência/);
 });
@@ -128,6 +128,6 @@ test("the cells view reuses the cell widget and home exposes the three portal de
   assert.doesNotMatch(cellsMarkup, /Salvar perfil|Adicionar familiar|Atividades do membro/);
   const home = renderToStaticMarkup(createElement(MemberDashboardClient, {session, snapshot}));
   assert.match(home, /href="\/member\/celulas"[^>]*>Células/);
-  assert.match(home, /href="\/member#member-events"[^>]*>Eventos e calendário/);
-  assert.match(home, /href="\/member#member-ebd"[^>]*>EBD/);
+  assert.match(home, /href="\/member\/eventos"[^>]*>Eventos e calendário/);
+  assert.match(home, /href="\/member\/ebd"[^>]*>EBD/);
 });

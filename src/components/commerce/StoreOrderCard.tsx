@@ -46,7 +46,7 @@ type OrderCardProps = {
   cancel: (id: string) => void;
 };
 
-function OrderEditor({ order, busy, update, cancel, next, draft, onDraftChange }: OrderCardProps & { next: NextStatus }) {
+function OrderEditor({ order, busy, update, next, draft, onDraftChange }: OrderCardProps & { next: NextStatus }) {
   const [localDraft, setLocalDraft] = useState<StoreOrderDraft>({ sourceKey: orderDraftKey(order), status: order.status, pickupInstructions: order.pickupInstructions, pickupCode: "" });
   const currentDraft = draft?.sourceKey === orderDraftKey(order) ? draft : localDraft;
   const { status } = currentDraft;
@@ -87,12 +87,6 @@ function OrderEditor({ order, busy, update, cancel, next, draft, onDraftChange }
           <Button type="submit" size="sm">Salvar pedido</Button>
         </fieldset>
       </form>
-      <Button type="button" size="sm" variant="outline" disabled={busy} className="text-destructive"
-        onClick={() => {
-          if (window.confirm(`Cancelar o pedido ${order.code} e liberar os itens e as vagas reservadas?`)) cancel(order.id);
-        }}>
-        Cancelar pedido
-      </Button>
     </>
   );
 }
@@ -121,6 +115,12 @@ export default function StoreOrderCard(props: OrderCardProps) {
           {order.notes && <div><dt className="font-medium">Observações</dt><dd className="whitespace-pre-wrap text-muted-foreground">{order.notes}</dd></div>}
         </dl>
         <OrderItems items={order.items} />
+        {order.status !== "cancelled" && order.status !== "collected" && <>
+          <Button type="button" size="sm" variant="outline" disabled={props.busy} className="text-destructive" onClick={() => {
+            if (window.confirm(`Cancelar o pedido ${order.code} e liberar os itens e as vagas reservadas?`)) props.cancel(order.id);
+          }}>Cancelar pedido</Button>
+          {!hasProducts && <p className="text-xs text-muted-foreground">Ingressos já utilizados impedem o cancelamento. Procure a equipe responsável.</p>}
+        </>}
         {next ? (
           <OrderEditor key={`${order.status}:${order.pickupInstructions}`} {...props} next={next} />
         ) : order.pickupInstructions && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{order.pickupInstructions}</p>}

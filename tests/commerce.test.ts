@@ -202,6 +202,8 @@ test("paid admissions revalidate membership on purchase, confirmation and check-
   const r = checkout(member, cart(ticket(e.id)));
   assert.equal(r.tickets[0].participantName, "Person");
   assert.equal(r.tickets[0].status, "reserved");
+  assert.deepEqual(view(leader).tickets, []);
+  activity(admin,"event.save",{event:{id:e.id,responsibleId:"Leader"}});
   assert.equal(view(leader).tickets[0].confirmationCode, "");
   assert.deepEqual(view(store).tickets, []);
   assert.throws(() => activity(admin, "event.save", { event: { id: e.id, priceCents: 150 } }));
@@ -215,6 +217,7 @@ test("paid admissions revalidate membership on purchase, confirmation and check-
   verify("Person", false);
   assert.throws(() => act(leader, "ticket.checkin", { eventId: e.id, code }));
   verify("Person", true);
+  activity(admin,"event.save",{event:{id:e.id,responsibleId:"Leader"}});
   act(leader, "ticket.checkin", { eventId: e.id, code });
   assert.throws(() => act(leader, "ticket.checkin", { eventId: e.id, code }));
 });
@@ -369,4 +372,29 @@ test('seed comercial preserva registros, inclui fotos e não duplica dados',()=>
   assert.ok(view(admin).enterprises.every(item=>item.imageUrl?.startsWith('/demo/')));
   assert.equal(catalog().products.length,6);
   assert.ok(catalog().events.every(item=>item.imageUrl?.startsWith('/demo/')));
+});
+
+
+test("a lost checkout response is recoverable only by its original bearer and reserves once", () => {
+  const p = product();
+  const input = { ...cart(stock(p.id)), receiptToken: "a".repeat(43) };
+  const first = checkout(null, input);
+  const retry = checkout(null, input);
+  assert.equal(retry.order.id, first.order.id);
+  assert.equal(retry.accessToken, input.receiptToken);
+  assert.equal(catalog().products[0].stock, 1);
+  assert.throws(() => checkout(null, { ...input, receiptToken: "b".repeat(43) }), { status: 409 });
+  assert.throws(() => checkout(null, { ...input, receiptToken: undefined }), { status: 409 });
+  assert.throws(() => checkout(member, input), { status: 409 });
+  assert.throws(() => checkout(null, { ...input, items: [stock(p.id, 2)] }));
+  assert.throws(() => receipt(input.requestId), { status: 404 });
+  assert.equal(one<{ total: number }>("SELECT count(*) AS total FROM store_orders")?.total, 1);
+});
+
+test("recovering a ticket checkout after a lost response never consumes another seat", () => {
+  const e = event("paid_public", 2);
+  const input = { ...cart(ticket(e.id)), receiptToken: "c".repeat(43) };
+  const first = checkout(null, input);
+  assert.equal(checkout(null, input).tickets[0].id, first.tickets[0].id);
+  assert.equal(catalog().events.find(item => item.id === e.id)?.available, 1);
 });

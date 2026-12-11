@@ -54,7 +54,7 @@ const dashboardRouteRules: Array<{ prefix: string; roles: AppUserRole[] }> = [
   { prefix: "/dashboard/store", roles: ["admin", "store_manager"] },
   { prefix: "/dashboard/entrepreneurs", roles: ["admin"] },
   { prefix: "/dashboard/ministries", roles: ["admin", "ministries_general_leader", "ministry_leader", "ministry_subleader"] },
-  { prefix: "/dashboard/members", roles: ["admin", "ministry_leader", "cells_general_leader", "network_coordinator"] },
+  { prefix: "/dashboard/members", roles: ["admin", "cells_general_leader", "network_coordinator"] },
   { prefix: "/dashboard/ebd", roles: ["admin", "ebd_teacher"] },
   { prefix: "/dashboard/events", roles: ["admin", "ministry_leader", "ebd_teacher", "cells_general_leader", "network_coordinator"] },
   { prefix: "/dashboard/cells", roles: ["admin", "cell_leader", "cells_general_leader", "network_coordinator"] },

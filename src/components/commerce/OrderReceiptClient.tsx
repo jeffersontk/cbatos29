@@ -5,6 +5,7 @@ import type { OrderReceipt as Receipt } from "@/lib/commerce/types";
 import OrderReceipt from "./OrderReceipt";
 
 export default function OrderReceiptClient({ pickupLocation }: { pickupLocation: string }) {
+  const [copied, setCopied] = useState(false);
   const [state, setState] = useState<{ receipt: Receipt } | { error: string } | null>(null);
 
   useEffect(() => {
@@ -50,5 +51,13 @@ export default function OrderReceiptClient({ pickupLocation }: { pickupLocation:
   if (!state) return <p role="status" className="text-sm text-muted-foreground">Carregando pedido…</p>;
   if ("error" in state) return <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{state.error}</p>;
 
-  return <OrderReceipt {...state.receipt} pickupLocation={pickupLocation} />;
+  return <div className="space-y-4">
+    <p className="text-sm">Guarde este link privado para acompanhar seu pedido.</p>
+    <button type="button" className="rounded-lg border px-4 py-2 text-sm" onClick={async () => {
+      try { await navigator.clipboard.writeText(location.href); setCopied(true); } catch { setCopied(false); }
+    }}>Copiar link de acompanhamento</button>
+    <a className="ml-3 underline" download={`pedido-${state.receipt.order.code}.txt`} href={`data:text/plain;charset=utf-8,${encodeURIComponent(typeof location === "undefined" ? "" : location.href)}`}>Salvar link</a>
+    <p role="status" className="text-sm">{copied ? "Link copiado." : "Você também pode salvar esta página nos favoritos."}</p>
+    <OrderReceipt {...state.receipt} pickupLocation={pickupLocation} />
+  </div>;
 }

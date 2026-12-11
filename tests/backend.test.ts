@@ -104,13 +104,14 @@ test("self-signup can request a cell immediately and personal data still require
   assert.equal(authenticate("lia@example.test", password), null);
 });
 
-test("members created or imported by ministry managers receive immediate common access", () => {
+test("ministry leaders cannot create pastoral accounts; administrators create active common accounts", () => {
   const manager = admin();
   const ministry = signup("Samuel");
   act(manager, "member.save", { member: { id: ministry.memberId, roles: ["ministry_leader"] } });
-  const created = act(ministry, "member.save", { member: { name: "Eva", email: "eva@example.test" } });
+  assert.throws(()=>act(ministry,"member.save",{member:{name:"Forbidden",email:"forbidden@test.test"}}));
+  const created = act(manager, "member.save", { member: { name: "Eva", email: "eva@example.test" } });
   assert.equal(created.data.members.find(m => m.name === "Eva")?.approved, true);
-  const imported = act(ministry, "member.import", { rows: [{ name: "Noemi", email: "noemi@example.test" }] });
+  const imported = act(manager, "member.import", { rows: [{ name: "Noemi", email: "noemi@example.test" }] });
   assert.deepEqual(imported.data.members.find(m => m.name === "Noemi")?.roles, ["member_common"]);
   assert.equal(imported.data.members.find(m => m.name === "Noemi")?.approved, true);
 });

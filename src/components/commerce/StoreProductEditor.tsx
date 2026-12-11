@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { isoFromLocal, localFromIso } from "@/lib/activities/dates";
@@ -9,13 +9,27 @@ import { CommerceField, CommerceInput, priceToCents } from "./CommerceControls";
 
 const limit = 100000;
 
-export default function StoreProductEditor({ product, busy, onSave, onClose, showError }: {
+export default function StoreProductEditor({ product, busy, onSave, onClose, showError, onDirtyChange }: {
+  onDirtyChange?: (dirty: boolean) => void;
   product?: StoreProduct;
   busy: boolean;
   onSave: (product: Partial<StoreProduct>) => void;
   onClose: () => void;
   showError: (message: string) => void;
 }) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const baseline = useRef("");
+  const dirty = useRef(false);
+  useEffect(() => {
+    const serialize = () => JSON.stringify([Array.from(new FormData(formRef.current!)), formRef.current?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked]);
+    baseline.current = serialize();
+    const change = () => { dirty.current = serialize() !== baseline.current; onDirtyChange?.(dirty.current); };
+    const form = formRef.current!;
+    form.addEventListener("change", change); form.addEventListener("input", change);
+    const unload = (event: BeforeUnloadEvent) => { if (dirty.current) { event.preventDefault(); event.returnValue = ""; } };
+    window.addEventListener("beforeunload", unload);
+    return () => { form.removeEventListener("change", change); form.removeEventListener("input", change); window.removeEventListener("beforeunload", unload); };
+  }, [onDirtyChange]);
   const [preorderEnabled, setPreorderEnabled] = useState(product?.preorderEnabled ?? false);
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -66,7 +80,7 @@ export default function StoreProductEditor({ product, busy, onSave, onClose, sho
   const price = product ? (product.priceCents / 100).toFixed(2).replace(".", ",") : "";
 
   return (
-    <form method="post" onSubmit={submit} className="space-y-4 rounded-xl border bg-background p-4">
+    <form ref={formRef} method="post" onSubmit={submit} className="space-y-4 rounded-xl border bg-background p-4">
       <h3 className="font-semibold">{product ? `Editar ${product.name}` : "Novo produto"}</h3>
       <fieldset disabled={busy} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">

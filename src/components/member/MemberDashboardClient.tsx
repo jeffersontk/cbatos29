@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -15,7 +15,7 @@ import MemberCellCard from "./MemberCellCard";
 import MemberFamilyCard from "./MemberFamilyCard";
 import MemberProfileCard, { type GoogleLinkResult } from "./MemberProfileCard";
 import { type PortalFeedback } from "./MemberPortalFeedback";
-import MemberActivitiesClient from "./MemberActivitiesClient";
+import MemberOverview from "./MemberOverview";
 import type { ActivitySnapshot } from "@/lib/activities/types";
 import type { CommerceSnapshot } from "@/lib/commerce/types";
 import OnboardingDialog from "./OnboardingDialog";
@@ -38,12 +38,16 @@ export default function MemberDashboardClient({
   snapshot,
   session,
   googleLinkResult,
+  googleConfigured,
+  googleLinked,
   activityData,
   view = "home",
 }: {
   snapshot: CommunitySnapshot;
   session: AppSession;
   googleLinkResult?: GoogleLinkResult;
+  googleConfigured?:boolean;
+  googleLinked?:boolean;
   activityData?: ActivitySnapshot;
   commerceData?: CommerceSnapshot;
   view?: "home" | "profile" | "cells";
@@ -120,6 +124,8 @@ export default function MemberDashboardClient({
               profile={profile}
               emailChange={latestEmailChange}
               googleLinkResult={googleLinkResult}
+              googleConfigured={googleConfigured}
+              googleLinked={googleLinked}
               busy={busy}
               saving={busySection === "profile"}
               feedback={feedback.profile}
@@ -136,6 +142,7 @@ export default function MemberDashboardClient({
               remove={(id) => updateCommunity("family", { action: "family.delete", payload: { id } })}
             />
         </div>
+        <Link href="/member/participacao" className="inline-flex min-h-11 items-center text-primary underline">Ministérios e participação</Link>
         {activityData && <MemberPrivacyCard initialData={activityData} birthday={profile.birthday} />}
         <div id="minha-celula" className="scroll-mt-6"><MemberCellCard
             participants={community.cellParticipants}
@@ -158,12 +165,13 @@ export default function MemberDashboardClient({
             <div><h1 className="break-words text-2xl font-semibold sm:text-3xl">Olá, {profile.name.split(" ")[0]}</h1><p className="mt-1 text-sm text-muted-foreground">Acompanhe suas escalas, eventos e estudos.</p></div>
             <Button asChild variant="outline"><Link href="/member/perfil">Meu perfil e família</Link></Button>
           </div>
+        <button type="button" className="text-sm text-primary underline" onClick={()=>window.dispatchEvent(new Event("atos29:onboarding-open"))}>Concluir ou revisar meu primeiro acesso</button>
         <nav aria-label="Acessos do portal" className="grid gap-3 sm:grid-cols-3">
           <Button asChild variant="outline"><Link href="/member/celulas">Células</Link></Button>
-          <Button asChild variant="outline"><Link href="/member#member-events">Eventos e calendário</Link></Button>
-          <Button asChild variant="outline"><Link href="/member#member-ebd">EBD</Link></Button>
+          <Button asChild variant="outline"><Link href="/member/eventos">Eventos e calendário</Link></Button>
+          <Button asChild variant="outline"><Link href="/member/ebd">EBD</Link></Button>
         </nav>
-        {activityData && <MemberActivitiesClient showMinistries={false} initialData={activityData} initialNow={activityData.generatedAt} />}
+        {activityData && <MemberOverview data={activityData} />}
 
         </>}
       </main>

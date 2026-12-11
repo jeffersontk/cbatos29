@@ -46,6 +46,7 @@ export type MinistryScheduleDraft = Partial<ServingAssignmentRecord> & {
   date?: string; services?: MinistryServiceKey[]; durationMinutes?: number;
 };
 export interface EventRecord {
+  creatorId?: string | null; responsibleId?: string | null; canManage?: boolean;
   imageUrl?: string;
   admission?: "free" | "paid_public" | "paid_members"; priceCents?: number;
   id: string; title: string; description: string; location: string; startAt: string; endAt: string;
@@ -69,6 +70,7 @@ export interface ActivityCalendarItem {
 }
 export interface EventComment {id:string;eventId:string;authorName:string;body:string;createdAt:string;canDelete:boolean}
 export interface ActivitySnapshot {
+  eventResponsibleCandidates?: ActivityPerson[]; canAssignEventResponsible?: boolean;
   eventComments?: EventComment[];
   generatedAt?: number;
   people: ActivityPerson[];
@@ -83,7 +85,7 @@ export interface ActivitySnapshot {
 }
 export type ActivityAction =
   | "class.save" | "class.archive" | "class.enroll" | "class.unenroll"
-  | "lesson.save" | "lesson.cancel" | "lesson.checkin" | "attendance.save" | "material.delete"
+  | "lesson.attendance.bulk" | "lesson.save" | "lesson.cancel" | "lesson.checkin" | "attendance.save" | "material.delete"
   | "ministry.group.save" | "ministry.group.member"
   | "ministry.save" | "ministry.roles.save" | "ministry.role.create" | "ministry.archive" | "ministry.interest" | "interest.review"
   | "volunteer.save" | "assignment.save" | "assignment.schedule" | "assignment.respond" | "assignment.cancel"

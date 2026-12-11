@@ -76,6 +76,7 @@ const migrations = [
   `CREATE TABLE IF NOT EXISTS entrepreneur_requests (memberId TEXT PRIMARY KEY REFERENCES members(id), status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected')), createdAt TEXT NOT NULL);`,
   `ALTER TABLE enterprises ADD COLUMN imageUrl TEXT NOT NULL DEFAULT ''; ALTER TABLE store_products ADD COLUMN imageUrl TEXT NOT NULL DEFAULT ''; ALTER TABLE act_events ADD COLUMN imageUrl TEXT NOT NULL DEFAULT '';`,
   `CREATE TABLE member_onboarding (memberId TEXT PRIMARY KEY REFERENCES members(id), completedAt TEXT NOT NULL);`,
+  `ALTER TABLE act_events ADD COLUMN creatorId TEXT REFERENCES members(id); ALTER TABLE act_events ADD COLUMN responsibleId TEXT REFERENCES members(id); CREATE INDEX event_responsible ON act_events(responsibleId);`,
 ];
 
 let connection: DatabaseSync | undefined;

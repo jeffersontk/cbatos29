@@ -6,8 +6,8 @@ import { requireAccess, valid } from "./validation";
 type MemberRecord = Omit<CommunityMember, "approved" | "archived" | "roles" | "ministries"> & {
   approved: number; archived: number; roles: string; ministries: string;
 };
-const memberQuery = `SELECT m.id,m.name,m.email,m.phone,m.neighborhood,m.status,m.journeyStep,m.joinedAt,m.ebdClass,
-  m.birthday,m.roles,m.ministries,m.approved,m.archived,m.cellId,m.churchMember,m.entrepreneurVerified,coalesce(c.name,'') cell
+const memberQuery = `SELECT m.id,m.name,m.email,m.phone,m.neighborhood,m.status,m.journeyStep,m.joinedAt,coalesce((SELECT group_concat(c.name, ', ') FROM ebd_enrollments en JOIN ebd_classes c ON c.id=en.classId WHERE en.memberId=m.id AND en.status='active' AND c.archived=0),'') ebdClass,
+  m.birthday,m.roles,(SELECT json_group_array(mi.name) FROM ministry_volunteers v JOIN act_ministries mi ON mi.id=v.ministryId WHERE v.memberId=m.id AND v.active=1 AND mi.archived=0) ministries,m.approved,m.archived,m.cellId,m.churchMember,m.entrepreneurVerified,coalesce(c.name,'') cell
   FROM members m LEFT JOIN cells c ON c.id=m.cellId`;
 function memberFrom(row: MemberRecord): CommunityMember {
   return { ...row, approved: Boolean(row.approved), archived: Boolean(row.archived), churchMember: Boolean(row.churchMember), entrepreneurVerified: Boolean(row.entrepreneurVerified), roles: JSON.parse(row.roles), ministries: JSON.parse(row.ministries) };
@@ -26,7 +26,7 @@ export function actorFor(session: AppSession) {
   const admin = roles.includes("admin");
   const generalCellLeader = roles.includes("cells_general_leader");
   const networkCoordinator = roles.includes("network_coordinator");
-  const memberManager = admin || generalCellLeader || roles.some(role => role === "ministry_leader" || role === "ministries_general_leader");
+  const memberManager = admin || generalCellLeader;
   const cellLeader = roles.includes("cell_leader") || generalCellLeader || networkCoordinator;
   return { id: member.id, member, admin, memberManager, cellLeader, generalCellLeader, networkCoordinator };
 }

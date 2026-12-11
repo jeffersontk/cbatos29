@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useFormChanges } from "@/hooks/useFormChanges";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,6 +33,7 @@ export function MinistryDetailsForm({
   save: (draft: Partial<MinistryRecord>) => Promise<void>;
   cancel: () => void;
 }) {
+  const { attachForm, dirty, onChange: trackChange, onClick: trackClick, confirmDiscard } = useFormChanges();
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -45,7 +47,7 @@ export function MinistryDetailsForm({
   }
 
   return (
-    <form className="rounded-2xl border border-border/70 bg-muted/20 p-4" onSubmit={onSubmit}>
+    <form ref={attachForm} data-dirty={dirty ? "true" : undefined} onChange={trackChange} onClick={trackClick} className="rounded-2xl border border-border/70 bg-muted/20 p-4" onSubmit={onSubmit}>
       <fieldset className="space-y-4" disabled={busy}>
         <legend className="text-sm font-semibold">{ministry ? "Editar ministério" : "Novo ministério"}</legend>
         <ActivityInput label="Nome" name="name" defaultValue={ministry?.name} required />
@@ -60,7 +62,7 @@ export function MinistryDetailsForm({
         <ActivityField label="Descrição">
           <Textarea name="description" defaultValue={ministry?.description} rows={3} maxLength={3000} />
         </ActivityField>
-        <FormActions busy={busy} cancel={cancel} label="Salvar ministério" />
+        <FormActions busy={busy} cancel={() => { if (confirmDiscard()) cancel(); }} label="Salvar ministério" />
       </fieldset>
     </form>
   );
@@ -77,6 +79,7 @@ export function MinistryVolunteerForm({
   save: (draft: Partial<MinistryVolunteer>) => Promise<void>;
   cancel: () => void;
 }) {
+  const { attachForm, dirty, onChange: trackChange, onClick: trackClick, confirmDiscard } = useFormChanges();
   const [memberId,setMemberId]=useState("");
   const [memberError,setMemberError]=useState("");
   function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -95,7 +98,7 @@ export function MinistryVolunteerForm({
   }
 
   return (
-    <form className="rounded-2xl border border-border/70 bg-muted/20 p-4" onSubmit={onSubmit}>
+    <form ref={attachForm} data-dirty={dirty ? "true" : undefined} onChange={trackChange} onClick={trackClick} className="rounded-2xl border border-border/70 bg-muted/20 p-4" onSubmit={onSubmit}>
       <fieldset className="space-y-4" disabled={busy}>
         <legend className="text-sm font-semibold">{volunteer ? "Editar vínculo" : "Integrar voluntário"}</legend>
         {volunteer ? <p className="font-medium">{volunteer.memberName}</p> : (
@@ -111,7 +114,7 @@ export function MinistryVolunteerForm({
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="active" defaultChecked={volunteer?.active ?? true} /> Vínculo ativo
         </label>
-        <FormActions busy={busy} cancel={cancel} label="Salvar vínculo" />
+        <FormActions busy={busy} cancel={() => { if (confirmDiscard()) cancel(); }} label="Salvar vínculo" />
       </fieldset>
     </form>
   );
@@ -132,6 +135,7 @@ export function MinistryAssignmentForm({
   save: (draft: MinistryScheduleDraft) => Promise<void>;
   cancel: () => void;
 }) {
+  const { attachForm, dirty, onChange: trackChange, onClick: trackClick, confirmDiscard } = useFormChanges();
   const [groupId, setGroupId] = useState(assignment?.groupId ?? (allowUngrouped ? "" : groups[0]?.id ?? ""));
   const eligible = activeVolunteers.filter((person) => (!groupId || groups.some(group=>group.id===groupId&&group.leaderId===person.memberId) || groupMembers.some((member) => member.groupId === groupId && member.memberId === person.memberId)) && (!replace || person.memberId !== assignment?.memberId));
   const [assignee, setAssignee] = useState(() =>
@@ -149,9 +153,11 @@ export function MinistryAssignmentForm({
     const data = new FormData(event.currentTarget);
     setError("");
     if (!assignment && !services.length) { setError("Selecione ao menos um encontro."); return; }
-    if (missingRoles) return;
+    if (missingRoles) { setError("Cadastre ao menos uma função antes de criar escalas."); return; }
     const end = value(data, "endAt");
-    if ((!allowUngrouped && !groupId) || (groupId && !groups.some((group) => group.id === groupId)) || !eligible.some((person) => person.memberId === assignee)) return;
+    if ((!allowUngrouped && !groupId) || (groupId && !groups.some((group) => group.id === groupId))) { setError("Selecione um subgrupo disponível."); return; }
+    if (!eligible.some((person) => person.memberId === assignee)) { setError("Selecione um voluntário elegível nos resultados da busca."); return; }
+    if (assignment && (!isoFromLocal(start) || !isoFromLocal(end) || isoFromLocal(start) >= isoFromLocal(end))) { setError("O término deve ser posterior ao início."); return; }
     void save({
       id: assignment?.id,
       ministryId: ministry.id,
@@ -167,7 +173,7 @@ export function MinistryAssignmentForm({
   }
 
   return (
-    <form className="rounded-2xl border border-border/70 bg-muted/20 p-4" onSubmit={onSubmit}>
+    <form ref={attachForm} data-dirty={dirty ? "true" : undefined} onChange={trackChange} onClick={trackClick} className="rounded-2xl border border-border/70 bg-muted/20 p-4" onSubmit={onSubmit}>
       <fieldset className="space-y-4" disabled={busy}>
         <legend className="text-sm font-semibold">{replace ? "Substituir voluntário" : assignment ? "Editar escala" : "Nova escala"}</legend>
         {(groups.length > 0 || assignment?.groupId) && <ActivityField label="Subgrupo">
@@ -197,14 +203,14 @@ export function MinistryAssignmentForm({
                 {service.label}
               </label>)}
             </div>
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           </fieldset>
           <p className="text-sm text-muted-foreground">A mesma pessoa não pode atuar em ministérios diferentes no mesmo encontro e data.</p>
         </>}
         <ActivityField label="Observações">
           <Textarea name="notes" rows={3} defaultValue={assignment?.notes} maxLength={2000} />
         </ActivityField>
-        <FormActions busy={busy} disabled={missingRoles} cancel={cancel} label={replace ? "Confirmar substituição" : "Salvar escala"} />
+        {error && <p role="alert" tabIndex={-1} className="text-sm text-destructive">{error}</p>}
+        <FormActions busy={busy} disabled={missingRoles} cancel={() => { if (confirmDiscard()) cancel(); }} label={replace ? "Confirmar substituição" : "Salvar escala"} />
       </fieldset>
     </form>
   );

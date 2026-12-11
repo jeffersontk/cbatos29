@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {useQueryState} from "@/hooks/useQueryState";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import PaginatedList from "@/components/common/PaginatedList";
@@ -35,19 +36,21 @@ export default function MemberCellCard({
   feedback?: PortalFeedback;
   requestCell: (cellId: string) => Promise<boolean>;
 }) {
+  const [selectedCellId]=useQueryState("cell");
   const [transferOpen, setTransferOpen] = useState(false);
   const [neighborhood, setNeighborhood] = useState("");
   const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   const pendingRequest = requests.find((request) => request.status === "pending");
   const availableCells = cells.filter((cell) => cell.id !== currentCell?.id);
 
-  const filteredCells = availableCells.filter(cell => normalize(neighborhood).split(/\s+/).filter(Boolean).every(term => normalize(cell.neighborhood).includes(term)));
+  const filteredCells = availableCells.filter(cell => normalize(neighborhood).split(/\s+/).filter(Boolean).every(term => normalize([cell.name,cell.neighborhood,cell.leaders].join(" ")).includes(term)));
 
+  filteredCells.sort((a,b)=>Number(b.id===selectedCellId)-Number(a.id===selectedCellId));
   function cellSearch() { return (
         <section className="space-y-3" aria-labelledby="available-cell-title">
           <h3 id="available-cell-title" className="text-sm font-semibold">Encontrar uma célula</h3>
           <div className="max-w-xl space-y-2">
-            <label htmlFor="cell-neighborhood-search" className="text-sm font-medium">Buscar por bairro</label>
+            <label htmlFor="cell-neighborhood-search" className="text-sm font-medium">Buscar por nome, bairro ou liderança</label>
             <div className="flex gap-2"><Input id="cell-neighborhood-search" type="search" placeholder="Digite o bairro" value={neighborhood} onChange={event => setNeighborhood(event.target.value)} />{neighborhood && <Button type="button" variant="outline" onClick={() => setNeighborhood("")}>Limpar</Button>}</div>
             <p role="status" className="text-xs text-muted-foreground">{filteredCells.length} {filteredCells.length === 1 ? "célula encontrada" : "células encontradas"}</p>
           </div>
@@ -67,7 +70,7 @@ export default function MemberCellCard({
                 else if (pendingRequest) unavailableReason = "Aguarde a solicitação atual";
 
                 return (
-                  <li key={cell.id} className="rounded-2xl border border-border/70 bg-background p-4">
+                  <li key={cell.id} id={cell.id} data-selected={cell.id===selectedCellId} className="data-[selected=true]:ring-2 data-[selected=true]:ring-primary rounded-2xl border border-border/70 bg-background p-4">
                     <div className="mb-3 flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="break-words font-semibold">{cell.name}</p>
@@ -108,7 +111,7 @@ export default function MemberCellCard({
         </div>
         {currentCell && <Button type="button" variant="outline" className="self-start shrink-0" disabled={busy || !approved || Boolean(pendingRequest)} onClick={() => {setNeighborhood(""); setTransferOpen(true);}}>Solicitar transferência</Button>}
       </CardHeader>
-      <CardContent className="space-y-6">
+      <CardContent className="space-y-6">{selectedCellId&&currentCell&&selectedCellId!==currentCell.id&&<Button variant="outline" onClick={()=>setTransferOpen(true)}>Ver célula selecionada</Button>}
         <section className="space-y-2" aria-labelledby="current-cell-title">
           <h3 id="current-cell-title" className="text-sm font-semibold">Vínculo atual</h3>
           {currentCell ? (

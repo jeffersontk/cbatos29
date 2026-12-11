@@ -1,3 +1,5 @@
+import { googleConfigured } from "@/lib/server/google";
+import { one } from "@/lib/server/db";
 import { redirect } from "next/navigation";
 
 import MemberDashboardClient from "@/components/member/MemberDashboardClient";
@@ -24,5 +26,5 @@ export default async function MemberProfilePage({
 
   const activityData = getActivitySnapshot(await getAuthToken(), "member");
 
-  return <MemberDashboardClient snapshot={snapshot} session={session} googleLinkResult={googleLinkResult} activityData={activityData} view="profile" />;
+  return <MemberDashboardClient snapshot={snapshot} session={session} googleLinkResult={googleLinkResult} googleConfigured={googleConfigured()} googleLinked={Boolean(one("SELECT 1 FROM oauth_accounts WHERE provider='google' AND memberId=?", session.memberId))} activityData={activityData} view="profile" />;
 }

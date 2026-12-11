@@ -20,13 +20,14 @@ import { all, one } from "../db";
 import type { Actor } from "../records";
 import { deriveCalendar, resolveRange, type ActivityRange } from "./calendar";
 import { generalMinistryManager, ministryPeopleManager, ministryScheduleManager, groupScheduleManager } from "./ministry-access";
+import { managedEventIds, canManageEvent } from "./event-access";
 import { eventManager, hasRole, teacher } from "./shared";
 
 export function activitySnapshot(actor?: Actor, view?: "member", range?: ActivityRange): ActivitySnapshot {
   const bounds = resolveRange(range),
     id = actor?.id ?? "",
     admin = Boolean(actor?.admin && !view);
-  const manageEvents = Boolean(actor && !view && eventManager(actor));
+  const ownedEvents = JSON.stringify(actor && !view ? managedEventIds(actor) : []);
   const classRows = all<EbdClassRecord>(
     `SELECT c.*,t.name teacherName,
     (SELECT count(*) FROM ebd_enrollments n WHERE n.classId=c.id AND n.status='active') enrolled
@@ -136,17 +137,17 @@ export function activitySnapshot(actor?: Actor, view?: "member", range?: Activit
   const events = all<EventRecord>(
     `SELECT e.*,(SELECT occupied FROM event_occupancy v WHERE v.id=e.id) registrations,
     (SELECT count(*) FROM event_registrations r WHERE r.eventId=e.id AND r.status='waiting') waiting FROM act_events e
-    WHERE ? OR (e.status='published' AND (? OR e.visibility='public')) OR
+    WHERE e.id IN (SELECT value FROM json_each(?)) OR (e.status='published' AND (? OR e.visibility='public')) OR
     (e.status='cancelled' AND EXISTS(SELECT 1 FROM event_registrations r WHERE r.eventId=e.id AND r.memberId=?)) ORDER BY e.startAt`,
-    Number(manageEvents),
+    ownedEvents,
     Number(Boolean(actor)),
     id,
   );
   const registrations = actor
     ? all<EventRegistrationRecord>(
         `SELECT r.*,m.name memberName FROM event_registrations r JOIN members m ON m.id=r.memberId
-    WHERE ? OR r.memberId=? ORDER BY r.rowid ${manageEvents ? "ASC" : "DESC"}`,
-        Number(manageEvents),
+    WHERE r.eventId IN (SELECT value FROM json_each(?)) OR r.memberId=? ORDER BY r.rowid ASC`,
+        ownedEvents,
         id,
       ).map((r) => ({
         ...r,
@@ -208,7 +209,9 @@ export function activitySnapshot(actor?: Actor, view?: "member", range?: Activit
     volunteers,
     assignments,
     eventComments: actor ? all<{id:string;eventId:string;authorName:string;body:string;createdAt:string;memberId:string}>(`SELECT c.id,c.eventId,p.name authorName,c.body,c.createdAt,c.memberId FROM event_comments c JOIN members p ON p.id=c.memberId JOIN act_events e ON e.id=c.eventId WHERE c.archived=0 AND p.archived=0 AND e.status='published' AND e.endAt<=? AND c.eventId IN (SELECT value FROM json_each(?)) ORDER BY c.createdAt DESC,c.rowid DESC`, new Date().toISOString(), JSON.stringify(events.map(event=>event.id))).map(({memberId,...comment})=>({...comment,canDelete:actor.admin||memberId===actor.id})) : [],
-    events,
+    events: events.map(event => ({...event, canManage: Boolean(actor && !view && canManageEvent(actor,event)), creatorId: actor && !view && canManageEvent(actor,event) ? event.creatorId : null, responsibleId: actor && !view && canManageEvent(actor,event) ? event.responsibleId : null})),
+    eventResponsibleCandidates: admin ? all<{id:string;name:string;roles:string}>("SELECT id,name,roles FROM members WHERE archived=0 AND approved=1 ORDER BY name").map(person=>({...person,roles:JSON.parse(person.roles)})).filter(person=>eventManager({...actor!,id:person.id,member:{...actor!.member,...person},admin:person.roles.includes("admin")})) : [],
+    canAssignEventResponsible: admin,
     registrations,
     manualEntries,
     calendar: [],

@@ -115,6 +115,28 @@ export function ebdAction(actor: Actor, action: string, p: Input) {
       return enroll(actor, p, action === "class.enroll");
     case "lesson.save":
       return saveLesson(actor, object(p.lesson));
+    case "lesson.attendance.bulk": {
+      const lesson = getRow<EbdLesson>("ebd_lessons", identifier(p.lessonId));
+      const group = classRow(lesson.classId);
+      classManager(actor, group);
+      valid(!group.archived && !lesson.cancelled, "Aula indisponível.");
+      valid(Array.isArray(p.marks) && p.marks.length > 0 && p.marks.length <= 100_000, "Informe a chamada.");
+      const marks = (p.marks as unknown[]).map((entry) => {
+        const mark = object(entry);
+        const memberId = identifier(mark.memberId);
+        const present = boolean(mark.present);
+        valid(enrolled(group.id, memberId), "Matrícula ativa necessária para todos os alunos.");
+        return { memberId, present };
+      });
+      valid(new Set(marks.map((mark) => mark.memberId)).size === marks.length, "Aluno repetido na chamada.");
+      const recordedAt = now();
+      for (const mark of marks) run(
+        `INSERT INTO ebd_attendance(lessonId,memberId,present,recordedAt) VALUES(?,?,?,?)
+        ON CONFLICT(lessonId,memberId) DO UPDATE SET present=excluded.present,recordedAt=excluded.recordedAt`,
+        lesson.id, mark.memberId, Number(mark.present), recordedAt,
+      );
+      return lesson.id;
+    }
     case "lesson.cancel": {
       const lesson = getRow<EbdLesson>("ebd_lessons", identifier(p.id));
       classManager(actor, classRow(lesson.classId));

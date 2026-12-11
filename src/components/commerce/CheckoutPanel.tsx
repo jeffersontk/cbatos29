@@ -23,7 +23,7 @@ export default function CheckoutPanel({ cart, data, contact, asOf, busy, onBusyC
   onSuccess: () => void;
 }) {
   const pending = useRef(false);
-  const requestId = useRef<string>(null);
+  const attempt = useRef<{ requestId: string; receiptToken: string } | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [receipt, setReceipt] = useState<CheckoutConfirmation | null>(null);
 
@@ -82,9 +82,16 @@ export default function CheckoutPanel({ cart, data, contact, asOf, busy, onBusyC
     onBusyChange(true);
     setFeedback(null);
     try {
-      requestId.current ??= crypto.randomUUID();
+      if (!attempt.current) {
+        try { attempt.current = JSON.parse(sessionStorage.getItem("atos-checkout-attempt") ?? "null"); } catch { /* Optional storage. */ }
+        if (!attempt.current || !/^[A-Za-z0-9_-]{43}$/.test(attempt.current.receiptToken)) {
+          const bytes = crypto.getRandomValues(new Uint8Array(32));
+          attempt.current = { requestId: crypto.randomUUID(), receiptToken: btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") };
+          try { sessionStorage.setItem("atos-checkout-attempt", JSON.stringify(attempt.current)); } catch { /* Memory retry remains available. */ }
+        }
+      }
       const payload: CheckoutInput = {
-        requestId: requestId.current,
+        ...attempt.current,
         name: String(fields.get("name") ?? "").trim(),
         email: String(fields.get("email") ?? "").trim(),
         phone, notes: String(fields.get("notes") ?? "").trim(), items,
@@ -100,9 +107,11 @@ export default function CheckoutPanel({ cart, data, contact, asOf, busy, onBusyC
         throw new Error(result.error || "Não foi possível enviar o pedido.");
       }
       setReceipt({ code: result.order.code, accessToken: result.accessToken, message: result.message ?? "Pedido recebido." });
-      requestId.current = null;
+      attempt.current = null;
+      try { sessionStorage.removeItem("atos-checkout-attempt"); } catch { /* Optional storage. */ }
       form.reset();
       onSuccess();
+      window.location.assign(`/loja/pedido#token=${encodeURIComponent(result.accessToken)}`);
     } catch (error) {
       setFeedback({
         error: true,

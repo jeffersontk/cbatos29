@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { useFormChanges } from "@/hooks/useFormChanges";
+import { useQueryState } from "@/hooks/useQueryState";
 import { BookOpen, ClipboardCheck, DoorOpen, Plus, Users } from "lucide-react";
 
 import {
@@ -19,6 +21,7 @@ import type { ActivitySnapshot, EbdClassRecord } from "@/lib/activities/types";
 import type { AppSession } from "@/lib/auth/session";
 
 function ClassForm({ manager, record, isAdmin, onClose }: { manager: ActivityManager; record?: EbdClassRecord; isAdmin: boolean; onClose: () => void }) {
+  const { attachForm, dirty, onChange: trackChange, confirmDiscard } = useFormChanges();
   const teachers = manager.data.people.filter((person) => person.roles.includes("ebd_teacher") || person.roles.includes("admin"));
 
   async function save(submission: FormEvent<HTMLFormElement>) {
@@ -39,7 +42,7 @@ function ClassForm({ manager, record, isAdmin, onClose }: { manager: ActivityMan
   }
 
   return (
-    <form onSubmit={save} className="space-y-4">
+    <form ref={attachForm} data-dirty={dirty ? "true" : undefined} onChange={trackChange} onSubmit={save} className="space-y-4">
       <fieldset disabled={manager.busy} className="grid gap-3 sm:grid-cols-2">
         <ActivityInput label="Nome da turma" name="name" defaultValue={record?.name} required />
         <ActivityInput label="Sala" name="room" defaultValue={record?.room} />
@@ -67,7 +70,7 @@ function ClassForm({ manager, record, isAdmin, onClose }: { manager: ActivityMan
         <p className="text-sm text-muted-foreground">A turma precisa de um professor da EBD ou administrador ativo.</p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose} disabled={manager.busy}>Voltar</Button>
+        <Button type="button" variant="outline" onClick={() => { if (confirmDiscard()) onClose(); }} disabled={manager.busy}>Voltar</Button>
         <Button disabled={manager.busy}>Salvar turma</Button>
       </div>
     </form>
@@ -114,8 +117,8 @@ function ClassEditor({
 export default function EbdManagementClient({ initialData, session }: { initialData: ActivitySnapshot; session: AppSession }) {
   const dataManager = useActivityData(initialData);
   const [uploading, setUploading] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [filter, setFilter] = useState("active");
+  const [selectedId, setSelectedId] = useQueryState("class");
+  const [filter, setFilter] = useQueryState("classes", "active");
   const trigger = useRef<HTMLButtonElement>(null);
   const filterRef = useRef<HTMLSelectElement>(null);
   const manager = { ...dataManager, busy: dataManager.busy || uploading };
@@ -183,13 +186,13 @@ export default function EbdManagementClient({ initialData, session }: { initialD
           ))}
         </div>}</PaginatedList></CardContent>
       </Card>
-      <Dialog open={showEditor} onOpenChange={(open) => { if (!open && !manager.busy) setSelectedId(null); }}>
+      <Dialog open={showEditor} onOpenChange={(open) => { if (!open && !manager.busy && (!document.querySelector('[data-ebd-editor] [data-dirty="true"]') || window.confirm("Há alterações não salvas. Deseja descartá-las?"))) setSelectedId(""); }}>
         {showEditor && (
-          <DialogContent className="max-h-[90dvh] w-[calc(100%_-_1rem)] overflow-auto sm:max-w-3xl" onCloseAutoFocus={(event) => {
+          <DialogContent data-ebd-editor className="max-h-[90dvh] w-[calc(100%_-_1rem)] overflow-auto sm:max-w-3xl" onCloseAutoFocus={(event) => {
             event.preventDefault();
             (trigger.current?.isConnected ? trigger.current : filterRef.current)?.focus();
           }}>
-            <ClassEditor key={selectedId} manager={manager} record={selected} isAdmin={isAdmin} onClose={() => setSelectedId(null)} onUploading={setUploading} />
+            <ClassEditor key={selectedId} manager={manager} record={selected} isAdmin={isAdmin} onClose={() => setSelectedId("")} onUploading={setUploading} />
           </DialogContent>
         )}
       </Dialog>

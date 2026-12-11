@@ -140,15 +140,27 @@ export function checkout(credential: string | null, input: unknown): CheckoutRes
     const actor = credential === null ? null : actorFromToken(credential);
     const p = object(input);
     const requestId = field(p.requestId, "identificador da solicitação", true, 100);
-    if (one("SELECT 1 FROM store_orders WHERE requestId=?", requestId))
-      throw new CommunityError("Esta solicitação já foi recebida.", 409);
+    const suppliedToken = p.receiptToken;
+    valid(suppliedToken === undefined || (typeof suppliedToken === "string" && /^[A-Za-z0-9_-]{43}$/.test(suppliedToken)), "Token de acompanhamento inválido.");
+    const existing = one<{ id: string; receiptHash: string; memberId: string | null }>("SELECT id,receiptHash,memberId FROM store_orders WHERE requestId=?", requestId);
+    if (existing) {
+      if (typeof suppliedToken !== "string" || hash(suppliedToken) !== existing.receiptHash || existing.memberId !== (actor?.id ?? null)) throw new CommunityError("Esta solicitação já foi recebida.", 409);
+      const receipt = orderReceipt(existing.id);
+      const sameLines = Array.isArray(p.items) && p.items.length === receipt.order.items.length && p.items.every(raw => {
+        const line = object(raw);
+        return receipt.order.items.some(item => item.kind === line.kind && item.quantity === line.quantity &&
+          (item.kind === "event" ? item.eventId === line.eventId : item.productId === line.productId && item.mode === line.mode));
+      });
+      valid(sameLines && receipt.order.customerName === field(p.name, "nome", true) && receipt.order.customerEmail === emailAddress(p.email) && receipt.order.customerPhone === phoneNumber(p.phone, true) && receipt.order.notes === field(p.notes ?? "", "observações", false, 3000), "Esta tentativa já corresponde a outro conteúdo. Consulte o pedido recebido antes de iniciar outro.");
+      return { ...receipt, accessToken: suppliedToken, message: "Pedido já recebido. Acompanhamento recuperado." };
+    }
     const name = field(p.name, "nome", true),
       email = emailAddress(p.email),
       phone = phoneNumber(p.phone, true);
     const notes = field(p.notes ?? "", "observações", false, 3000);
     valid(Array.isArray(p.items) && p.items.length > 0 && p.items.length <= 50, "Envie de 1 a 50 itens.");
     const id = randomUUID(),
-      token = randomBytes(32).toString("base64url");
+      token = typeof suppliedToken === "string" ? suppliedToken : randomBytes(32).toString("base64url");
     run(
       `INSERT INTO store_orders(id,requestId,receiptHash,code,memberId,customerName,customerEmail,customerPhone,notes,
       totalCents,status,createdAt,pickupInstructions,pickupCode) VALUES(?,?,?,?,?,?,?,?,?,0,'requested',?,?,?)`,

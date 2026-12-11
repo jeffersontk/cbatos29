@@ -9,6 +9,7 @@ import type {
   StoreProduct,
   VerificationPerson,
 } from "../../commerce/types";
+import { managedEventIds } from "../activities/event-access";
 import { churchProfile } from "../../platform/data";
 import { eventManager, hasRole, now } from "../activities/shared";
 import { all, one } from "../db";
@@ -77,9 +78,9 @@ export function commerceSnapshot(actor?: Actor, view?: "member"): CommerceSnapsh
   }));
   const tickets = actor
     ? all<CommerceTicket>(
-        `SELECT ${ticketFields} FROM commerce_tickets WHERE memberId=? OR ? ORDER BY rowid DESC`,
+        `SELECT ${ticketFields} FROM commerce_tickets WHERE memberId=? OR eventId IN (SELECT value FROM json_each(?)) ORDER BY rowid DESC`,
         actor.id,
-        Number(eventsManager),
+        JSON.stringify(!view ? managedEventIds(actor) : []),
       ).map((t) =>
         t.memberId === actor.id ? t : { ...t, confirmationCode: "", orderId: "", memberId: null },
       )

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { CartLine, CommerceSnapshot } from "@/lib/commerce/types";
@@ -17,6 +17,34 @@ export default function StorefrontClient({ initialData, contact, initialTime }: 
   const [cart, setCart] = useState<CartLine[]>([]);
   const [asOf, setAsOf] = useState(initialTime);
   const [checkingOut, setCheckingOut] = useState(false);
+  const refreshRef = useRef(refresh);
+  useEffect(() => { refreshRef.current = refresh; }, [refresh]);
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem("atos-store-cart") ?? "[]");
+      if (Array.isArray(saved)) setCart(saved.slice(0, 50).flatMap((line): CartLine[] => {
+        if (!line || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 100000) return [];
+        if (line.kind === "event" && typeof line.eventId === "string") return [{ kind: "event", eventId: line.eventId, quantity: 1 }];
+        if (line.kind === "product" && typeof line.productId === "string" && ["stock", "preorder"].includes(line.mode)) return [{ kind: "product", productId: line.productId, mode: line.mode, quantity: line.quantity }];
+        return [];
+      }));
+    } catch { /* Invalid or unavailable storage starts empty. */ }
+    setRestored(true);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    if (restored) try { localStorage.setItem("atos-store-cart", JSON.stringify(cart)); } catch { /* Storage is optional. */ }
+  }, [cart, restored]);
+  useEffect(() => {
+    const reconcile = () => { setAsOf(Date.now()); if (!document.hidden && !checkingOut) void refreshRef.current(); };
+    reconcile();
+    const timer = window.setInterval(reconcile, 30000);
+    document.addEventListener("visibilitychange", reconcile);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", reconcile); };
+  }, [checkingOut]);
 
   function add(line: CartLine) {
     const key = cartLineKey(line);

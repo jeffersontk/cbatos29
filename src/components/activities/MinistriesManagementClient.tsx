@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useQueryState } from "@/hooks/useQueryState";
 import Link from "next/link";
 import { CalendarClock, HandHeart, UsersRound } from "lucide-react";
 
@@ -84,7 +85,15 @@ export default function MinistriesManagementClient({
   const { data, busy, feedback, run, refresh } = useActivityData(initialData);
   const [observedAt, setObservedAt] = useState(() => Date.now());
   const [selectedId, setSelectedId] = useState(ministryId??"");
-  const [editor, setEditor] = useState<Editor>();
+  const [editor, updateEditor] = useState<Editor>();
+  const [scheduleStatus, setScheduleStatus] = useQueryState("status", "upcoming");
+  const [scheduleDate, setScheduleDate] = useQueryState("date");
+  const [assignmentId] = useQueryState("assignment");
+  const [groupId] = useQueryState("group");
+  function setEditor(next: Editor | undefined) {
+    if (document.querySelector('[data-ministry-editor] [data-dirty="true"]') && !window.confirm("Há alterações não salvas. Deseja descartá-las?")) return;
+    updateEditor(next);
+  }
   const [interestsOpen, setInterestsOpen] = useState(false);
   const [interestDrafts, setInterestDrafts] = useState<Record<string, MinistryInterestRecord["status"]>>({});
   const isAdmin = session.roles.includes("admin");
@@ -109,7 +118,19 @@ export default function MinistriesManagementClient({
     (canAdminister || interests.some((interest) => interest.memberId === person.id)),
   );
   const assignments = data.assignments.filter((assignment) => assignment.ministryId === selected?.id)
-    .sort((a, b) => Date.parse(b.startAt) - Date.parse(a.startAt));
+    .sort((a, b) => {
+      const pastA = Date.parse(a.endAt) < observedAt, pastB = Date.parse(b.endAt) < observedAt;
+      return Number(pastA) - Number(pastB) || (pastA ? b.startAt.localeCompare(a.startAt) : a.startAt.localeCompare(b.startAt));
+    });
+  const visibleAssignments = assignments.filter(slot => {
+    if (assignmentId) return slot.id === assignmentId;
+    if (groupId && slot.groupId !== groupId) return false;
+    if (scheduleDate && new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(slot.startAt)) !== scheduleDate) return false;
+    if (scheduleStatus === "all") return true;
+    if (scheduleStatus === "history") return Date.parse(slot.endAt) < observedAt;
+    if (scheduleStatus === "upcoming") return slot.status !== "cancelled" && Date.parse(slot.endAt) >= observedAt;
+    return slot.status === scheduleStatus && (scheduleStatus === "cancelled" || Date.parse(slot.endAt) >= observedAt);
+  });
   const awaitingReview = interests.filter(interest=>interest.status==="new"||interest.status==="conversation").length;
   const substitutions = assignments.filter(slot=>slot.status==="replacement"&&Date.parse(slot.endAt)>observedAt).length;
 
@@ -118,7 +139,7 @@ export default function MinistriesManagementClient({
   }
 
   function closeEditor() {
-    setEditor(undefined);
+    updateEditor(undefined);
   }
 
   async function saveMinistry(ministry: Partial<MinistryRecord>) {
@@ -156,7 +177,7 @@ export default function MinistriesManagementClient({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-ministry-editor>
       <section aria-label="Resumo de ministérios" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-semibold">Resumo da equipe</h2>
@@ -242,7 +263,8 @@ export default function MinistriesManagementClient({
               </CardHeader>
               <CardContent className="space-y-4">
                 {editor?.type === "volunteer" && (
-                  <MinistryVolunteerForm key={editor.volunteer?.id ?? "new"} ministry={selected} volunteer={editor.volunteer} candidates={candidates} createRole={canPeople?createRole:undefined} busy={busy} save={saveVolunteer} cancel={closeEditor} />
+                  <div className="space-y-3"><ActivityFeedback busy={busy} feedback={feedback} />
+                  <MinistryVolunteerForm key={editor.volunteer?.id ?? "new"} ministry={selected} volunteer={editor.volunteer} candidates={candidates} createRole={canPeople?createRole:undefined} busy={busy} save={saveVolunteer} cancel={closeEditor} /></div>
                 )}
                 {volunteers.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum voluntário integrado.</p> : (
                   <PaginatedList items={volunteers} label="Voluntários" resetKey={selected.id} alwaysShow>{(pageItems) => (
@@ -288,16 +310,22 @@ export default function MinistriesManagementClient({
             <CardContent className="space-y-4">
               {canSchedule && activeVolunteers.length === 0 && <p className="text-sm text-muted-foreground">Integre um voluntário ativo para montar a primeira escala.</p>}
               {editor?.type === "assignment" && (
-                <MinistryAssignmentForm key={`${editor.assignment?.id ?? "new"}-${Boolean(editor.replace)}`} ministry={selected} assignment={editor.assignment} activeVolunteers={activeVolunteers} groups={scheduleGroups} groupMembers={data.ministryGroupMembers ?? []} allowUngrouped={canWholeSchedule} replace={Boolean(editor.replace)} createRole={canPeople?createRole:undefined} busy={busy} save={saveAssignment} cancel={closeEditor} />
+                <div className="space-y-3"><ActivityFeedback busy={busy} feedback={feedback} />
+                <MinistryAssignmentForm key={`${editor.assignment?.id ?? "new"}-${Boolean(editor.replace)}`} ministry={selected} assignment={editor.assignment} activeVolunteers={activeVolunteers} groups={scheduleGroups} groupMembers={data.ministryGroupMembers ?? []} allowUngrouped={canWholeSchedule} replace={Boolean(editor.replace)} createRole={canPeople?createRole:undefined} busy={busy} save={saveAssignment} cancel={closeEditor} /></div>
               )}
-              {assignments.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma escala registrada.</p> : (
-                <PaginatedList items={assignments} label="Escalas" resetKey={selected.id}>{(pageItems) => (
+              <ActivityFeedback busy={busy} feedback={feedback} />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <ActivityField label="Exibir escalas"><ActivitySelect value={scheduleStatus} onChange={event => setScheduleStatus(event.target.value)}><option value="upcoming">Próximas</option><option value="pending">Aguardando confirmação</option><option value="replacement">Substituição solicitada</option><option value="confirmed">Confirmadas</option><option value="history">Histórico</option><option value="cancelled">Canceladas</option><option value="all">Todas</option></ActivitySelect></ActivityField>
+                <ActivityField label="Data da escala"><input type="date" value={scheduleDate} onChange={event => setScheduleDate(event.target.value)} className="h-11 w-full rounded-md border bg-background px-3" /></ActivityField>
+              </div>
+              {visibleAssignments.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma escala neste filtro.</p> : (
+                <PaginatedList items={visibleAssignments} label="Escalas" resetKey={`${selected.id}-${scheduleStatus}-${scheduleDate}-${assignmentId}-${groupId}`}>{(pageItems) => (
                   <ul className="grid gap-3 xl:grid-cols-2">
                     {pageItems.map((slot) => {
                       const canChange = canSchedule && (canWholeSchedule || scheduleGroups.some((group) => group.id === slot.groupId)) && slot.status !== "cancelled" && Date.parse(slot.endAt) > observedAt;
                       const canReplace = slot.status === "replacement" && activeVolunteers.some((person) => person.memberId !== slot.memberId && (!slot.groupId || (data.ministryGroupMembers ?? []).some((member) => member.groupId === slot.groupId && member.memberId === person.memberId)));
                       return (
-                        <li key={slot.id} className="space-y-2 rounded-2xl border border-border/70 bg-background p-4">
+                        <li key={slot.id} id={`assignment-${slot.id}`} className={`space-y-2 rounded-2xl border border-border/70 bg-background p-4 ${assignmentId === slot.id ? "ring-2 ring-primary" : ""}`}>
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div>
                               <p className="font-semibold">{slot.memberName}</p>

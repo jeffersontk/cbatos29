@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import {useQueryState} from "@/hooks/useQueryState";
+import { useEffect,useRef,useState, type FormEvent } from "react";
 import { CalendarDays, Search } from "lucide-react";
 
 import PaginatedList from "@/components/common/PaginatedList";
@@ -174,23 +175,27 @@ function ManualCalendarEditor({
 }
 
 export default function CalendarClient({
-  initialData, initialRange, publicView = false, canEdit = false, sourceLinks = {},
+  initialData, initialRange, publicView = false, memberView=false, canEdit = false, sourceLinks = {},
 }: {
   initialData: ActivitySnapshot;
   initialRange: { from: string; to: string };
   publicView?: boolean;
+  memberView?:boolean;
   canEdit?: boolean;
   sourceLinks?: CalendarSourceLinks;
 }) {
-  const activity = useActivityData(initialData, publicView ? "public" : undefined, initialRange);
-  const [from, setFrom] = useState(initialRange.from);
-  const [to, setTo] = useState(initialRange.to);
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
-  const [source, setSource] = useState<ActivityCalendarItem["source"] | "">("");
+  const activity = useActivityData(initialData, publicView ? "public" : memberView?"member":undefined, initialRange);
+  const [from, setFrom] = useQueryState("from",initialRange.from);
+  const [to, setTo] = useQueryState("to",initialRange.to);
+  const [search,setSearch]=useQueryState("q");
+  const [category,setCategory]=useQueryState("category");
+  const [sourceValue,setSource]=useQueryState("source");
+  const source=sourceValue as ActivityCalendarItem["source"]|"";
   const [editingId, setEditingId] = useState("");
   const [editorFeedback, setEditorFeedback] = useState(false);
   const { data, busy, feedback, refresh, showError } = activity;
+  const loaded=useRef(false);
+  useEffect(()=>{if(loaded.current)return;loaded.current=true;const query=new URLSearchParams(location.search);const f=query.get("from"),t=query.get("to");const span=f&&t?(Date.parse(t)-Date.parse(f))/86400000:NaN;if(f&&t&&Number.isFinite(span)&&span>=0&&span<366&&(f!==initialRange.from||t!==initialRange.to))void refresh({from:f,to:t});},[refresh,initialRange.from,initialRange.to]);
   const showEditor = !publicView && canEdit;
   const agenda = publicView ? data.calendar.filter((item) => item.visibility === "public") : data.calendar;
   const visibleCategories = [...new Set([...agenda.map((item) => item.category), category])]
@@ -264,7 +269,11 @@ export default function CalendarClient({
               <PaginatedList items={filtered} label="Agenda" resetKey={JSON.stringify([search, category, source, from, to])}>{(pageItems) => (
                 <ul className="grid gap-3">
                   {pageItems.map((item) => {
-                    const sourceHref = publicView ? undefined : sourceLinks[item.source];
+                    const sourceHref = publicView ? (item.source==="event"?`/loja?event=${encodeURIComponent(item.sourceId)}#tickets-title`:undefined) : (()=>{
+ if(item.source==="event")return data.events.find(event=>event.id===item.sourceId)?.canManage&&sourceLinks.event?.startsWith("/dashboard")?`/dashboard/events?event=${encodeURIComponent(item.sourceId)}`:`/member/eventos?event=${encodeURIComponent(item.sourceId)}`;
+ if(item.source==="ebd"){const lesson=data.lessons.find(row=>row.id===item.sourceId);return lesson?(sourceLinks.ebd?.startsWith("/dashboard")?`/dashboard/ebd?class=${encodeURIComponent(lesson.classId)}&lesson=${encodeURIComponent(lesson.id)}`:`/member/ebd/${encodeURIComponent(lesson.classId)}`):"/member/ebd";}
+ if(item.source==="serving"){const assignment=data.assignments.find(row=>row.id===item.sourceId);return assignment&&data.ministries.find(m=>m.id===assignment.ministryId)?.canManageSchedule?`/dashboard/ministries/${encodeURIComponent(assignment.ministryId)}?assignment=${encodeURIComponent(item.sourceId)}`:`/member/escalas?assignment=${encodeURIComponent(item.sourceId)}`;}
+ return sourceLinks[item.source];})();
                     const canEditItem = showEditor && item.source === "manual" && data.manualEntries.some((entry) => entry.id === item.sourceId);
                     return (
                       <li key={item.id} className="space-y-2 rounded-2xl border border-border/70 bg-background p-4">

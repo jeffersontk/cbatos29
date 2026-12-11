@@ -1,4 +1,5 @@
 "use client";
+import TrackedForm,{confirmDraftDiscard} from "@/components/common/TrackedForm";
 
 import { useState, type FormEvent } from "react";
 import { Plus } from "lucide-react";
@@ -29,7 +30,7 @@ function NetworkForm({ manager, network, onClose }: { manager: CommunityManageme
     const result = await manager.run("network.save", { network: { id: network?.id, name: textValue(fields, "name"), color: textValue(fields, "color"), coordinatorIds: [first, second].filter(Boolean) } });
     if (result) onClose();
   }
-  return <form onSubmit={save} className="space-y-4 rounded-xl border bg-muted/30 p-4">
+  return <TrackedForm data-network-form onSubmit={save} className="space-y-4 rounded-xl border bg-muted/30 p-4">
     <fieldset disabled={manager.busy} className="grid gap-3 sm:grid-cols-2">
       <ManagementInput label="Nome da rede" name="name" defaultValue={network?.name} required />
       <ManagementField label="Cor da rede"><ManagementSelect name="color" defaultValue={network?.color ?? "blue"}>{Object.entries(colors).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</ManagementSelect></ManagementField>
@@ -37,20 +38,20 @@ function NetworkForm({ manager, network, onClose }: { manager: CommunityManageme
       <ManagementField label="Segunda conta coordenadora (opcional)"><ManagementSelect value={second} onChange={(event) => setSecond(event.target.value)}><option value="">Sem segunda coordenação</option>{candidates.filter((member) => member.id !== first).map((member) => <option key={member.id} value={member.id}>{member.name} · {member.email}</option>)}</ManagementSelect></ManagementField>
       <p className="text-xs text-muted-foreground sm:col-span-2">Selecione até duas contas com o papel de coordenador de rede. Cada pessoa usa sua própria conta.</p>
     </fieldset>
-    <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={manager.busy} onClick={onClose}>Cancelar</Button><Button disabled={manager.busy}>Salvar rede</Button></div>
-  </form>;
+    <div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="outline" disabled={manager.busy} onClick={()=>{if(confirmDraftDiscard("[data-networks]"))onClose();}}>Cancelar</Button><Button disabled={manager.busy}>Salvar rede</Button></div>
+  </TrackedForm>;
 }
 
 export default function CellNetworksManagement({ manager }: { manager: CommunityManagement }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const networks = manager.data.networks ?? [];
   const selected = networks.find((network) => network.id === editingId);
-  return <Card>
-    <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0"><div className="space-y-1"><CardTitle>Redes de células</CardTitle><CardDescription>Organize as redes e suas contas coordenadoras.</CardDescription></div><Button variant="outline" disabled={manager.busy} onClick={() => { manager.clearFeedback(); setEditingId("new"); }}><Plus /> Nova rede</Button></CardHeader>
+  return <Card data-networks>
+    <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0"><div className="space-y-1"><CardTitle>Redes de células</CardTitle><CardDescription>Organize as redes e suas contas coordenadoras.</CardDescription></div><Button variant="outline" disabled={manager.busy} onClick={() => { if(confirmDraftDiscard("[data-networks]")){manager.clearFeedback();setEditingId("new");} }}><Plus /> Nova rede</Button></CardHeader>
     <CardContent className="space-y-3">
       {(editingId === "new" || selected) && <NetworkForm key={editingId} manager={manager} network={selected} onClose={() => setEditingId(null)} />}
       {!networks.length && editingId !== "new" && <p className="text-sm text-muted-foreground">Nenhuma rede cadastrada.</p>}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{networks.map((network) => <div key={network.id} className="flex flex-col items-start gap-3 rounded-xl border p-3"><CellNetworkBadge network={network} /><p className="break-words text-sm text-muted-foreground">{network.coordinatorNames.join(" e ") || "Coordenação a definir"}</p><Button size="sm" variant="outline" className="mt-auto" disabled={manager.busy} aria-label={`Editar rede ${network.name}`} onClick={() => { manager.clearFeedback(); setEditingId(network.id); }}>Editar rede</Button></div>)}</div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{networks.map((network) => <div key={network.id} className="flex flex-col items-start gap-3 rounded-xl border p-3"><CellNetworkBadge network={network} /><p className="break-words text-sm text-muted-foreground">{network.coordinatorNames.join(" e ") || "Coordenação a definir"}</p><Button size="sm" variant="outline" className="mt-auto" disabled={manager.busy} aria-label={`Editar rede ${network.name}`} onClick={() => { if(confirmDraftDiscard("[data-networks]")){manager.clearFeedback();setEditingId(network.id);} }}>Editar rede</Button></div>)}</div>
     </CardContent>
   </Card>;
 }

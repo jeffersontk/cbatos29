@@ -2,7 +2,7 @@
 
 import PaginatedList from "@/components/common/PaginatedList";
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Badge } from "@/components/ui/badge";
@@ -16,16 +16,20 @@ import StoreProductEditor from "./StoreProductEditor";
 export default function StoreManagementClient({ initialData }: { initialData: CommerceSnapshot }) {
   const { data, busy, feedback, run, refresh, showError, clearFeedback } = useCommerceData(initialData);
   const [orderDrafts, setOrderDrafts] = useState<Record<string, StoreOrderDraft>>({});
+  const editorDirty = useRef(false);
+  const setEditorDirty = useCallback((value: boolean) => { editorDirty.current = value; }, []);
   const [editor, setEditor] = useState<string | null>();
   const [status, setStatus] = useState<StoreOrder["status"] | "">("");
   const editingProduct = data.products.find((product) => product.id === editor);
   const orders = status ? data.orders.filter((order) => order.status === status) : data.orders;
 
   async function save(product: Partial<StoreProduct>) {
-    if (await run("product.save", { product })) setEditor(undefined);
+    if (await run("product.save", { product })) { editorDirty.current = false; setEditor(undefined); }
   }
 
   function openEditor(id: string | null) {
+    if (editorDirty.current && !window.confirm("Descartar as alterações do produto?")) return;
+    editorDirty.current = false;
     clearFeedback();
     setEditor(id);
   }
@@ -48,8 +52,8 @@ export default function StoreManagementClient({ initialData }: { initialData: Co
             <Button type="button" size="sm" disabled={busy} onClick={() => openEditor(null)}><Plus aria-hidden="true" /> Novo produto</Button>
           </div>
           {editor !== undefined && (
-            <StoreProductEditor key={editor ?? "new"} product={editingProduct} busy={busy}
-              onSave={(product) => void save(product)} onClose={() => setEditor(undefined)} showError={showError} />
+            <StoreProductEditor key={editor ?? "new"} product={editingProduct} busy={busy} onDirtyChange={setEditorDirty}
+              onSave={(product) => void save(product)} onClose={() => { if (!editorDirty.current || window.confirm("Descartar as alterações do produto?")) { editorDirty.current = false; setEditor(undefined); } }} showError={showError} />
           )}
           {data.products.length ? (
             <PaginatedList items={data.products} label="Produtos">{pageItems => <ul className="space-y-2">

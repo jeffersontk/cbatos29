@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { EventRecord, EventRegistrationRecord } from "../../activities/types";
+import { canManageEvent } from "./event-access";
+import { eligibleMember } from "./shared";
 import { one, run } from "../db";
 import type { Actor } from "../records";
 import { choice, field, object, requireAccess, valid, count } from "../validation";
@@ -28,6 +30,15 @@ function saveEvent(actor: Actor, p: Input) {
   requireAccess(eventManager(actor));
   const old = previous<EventRecord>("act_events", p),
     id = old?.id ?? randomUUID();
+  if (old) requireAccess(canManageEvent(actor, old));
+  const responsibleId = p.responsibleId === undefined ? (old?.responsibleId ?? (old ? null : actor.id)) : p.responsibleId === null || p.responsibleId === "" ? null : identifier(p.responsibleId);
+  if (p.responsibleId !== undefined && responsibleId !== old?.responsibleId) {
+    requireAccess(actor.admin);
+    if (responsibleId) {
+      const member = eligibleMember(responsibleId);
+      requireAccess(eventManager({ ...actor, id: member.id, member, admin: member.roles.includes("admin") }));
+    }
+  }
   valid(old?.status !== "cancelled", "Evento cancelado.");
   const status = choice(p.status ?? old?.status ?? "draft", ["draft", "published", "cancelled"], "o status");
   if (status === "cancelled") {
@@ -59,10 +70,10 @@ function saveEvent(actor: Actor, p: Input) {
   valid(capacity >= occupied, "A capacidade deve comportar as inscrições confirmadas.");
   valid(status !== "draft" || !occupied, "Cancele as inscrições antes de voltar ao rascunho.");
   run(
-    `INSERT INTO act_events(id,title,description,location,startAt,endAt,capacity,status,visibility,admission,priceCents) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+    `INSERT INTO act_events(id,title,description,location,startAt,endAt,capacity,status,visibility,admission,priceCents,creatorId,responsibleId) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,location=excluded.location,
     startAt=excluded.startAt,endAt=excluded.endAt,capacity=excluded.capacity,status=excluded.status,visibility=excluded.visibility,
-    admission=excluded.admission,priceCents=excluded.priceCents`,
+    admission=excluded.admission,priceCents=excluded.priceCents,responsibleId=excluded.responsibleId`,
     id,
     field(p.title ?? old?.title, "título", true),
     field(p.description ?? old?.description ?? "", "descrição", false, 3000),
@@ -76,6 +87,8 @@ function saveEvent(actor: Actor, p: Input) {
       : choice(p.visibility ?? old?.visibility ?? "public", ["public", "members"], "a visibilidade"),
     admission,
     priceCents,
+    old?.creatorId ?? actor.id,
+    responsibleId,
   );
   if (status === "published" && endAt > now() && occupied < capacity) {
     run(
@@ -93,7 +106,7 @@ export function eventAction(actor: Actor, action: string, p: Input) {
       return saveEvent(actor, object(p.event));
     case "event.cancel":
       requireAccess(eventManager(actor));
-      return cancelEvent(getRow<EventRecord>("act_events", identifier(p.id)).id);
+      { const event = getRow<EventRecord>("act_events", identifier(p.id)); requireAccess(canManageEvent(actor, event)); return cancelEvent(event.id); }
     case "event.register": {
       activeSelf(actor);
       const event = getRow<EventRecord>("act_events", identifier(p.eventId));
@@ -130,7 +143,7 @@ export function eventAction(actor: Actor, action: string, p: Input) {
     }
     case "registration.cancel": {
       const r = getRow<EventRegistrationRecord>("event_registrations", identifier(p.id));
-      requireAccess(r.memberId === actor.id || eventManager(actor));
+      requireAccess(r.memberId === actor.id || canManageEvent(actor, getRow<EventRecord>("act_events", r.eventId)));
       valid(
         !r.checkedInAt &&
           r.status !== "cancelled" &&
@@ -143,6 +156,7 @@ export function eventAction(actor: Actor, action: string, p: Input) {
     case "event.checkin": {
       requireAccess(eventManager(actor));
       const e = getRow<EventRecord>("act_events", identifier(p.eventId));
+      requireAccess(canManageEvent(actor, e));
       valid(
         e.status === "published" &&
           Date.now() >= Date.parse(e.startAt) - 3600000 &&

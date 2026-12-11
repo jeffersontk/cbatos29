@@ -1,5 +1,7 @@
-﻿"use client";
+"use client";
 import Link from "next/link";
+import PasswordInput from "./PasswordInput";
+import { sanitizeRedirectPath } from "@/lib/auth/session";
 import { useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import { loginAction, type AuthFormState } from "@/app/auth/actions";
@@ -16,6 +18,8 @@ import { ArrowLeft } from "lucide-react";
 
 export default function LoginPageClient({ currentSession, googleConfigured = false,appearance }: { currentSession: AppSession | null; googleConfigured?: boolean;appearance?:LoginAppearance }) {
   const params = useSearchParams();
+  const next = sanitizeRedirectPath(params.get("next"), "/member");
+  const destination = (path: string) => `${path}?next=${encodeURIComponent(next)}`;
   const [state, action] = useActionState(loginAction, { status: "idle" } as AuthFormState);
   return <AuthShell currentSession={currentSession} glass loginAppearance={appearance}>
     <Card className="glass-auth-card w-full border-border/70 shadow-medium">
@@ -26,16 +30,16 @@ export default function LoginPageClient({ currentSession, googleConfigured = fal
         </div>
         <CardDescription>Use seu e-mail e sua senha de acesso.</CardDescription></CardHeader>
       <CardContent className="space-y-6 px-5 pb-6 sm:px-8 sm:pb-8">
-        <GoogleAccessButton configured={googleConfigured} next={params.get("next") ?? "/"} error={params.get("googleError")} />
+        <GoogleAccessButton configured={googleConfigured} next={next} error={params.get("googleError")} />
         <form action={action} className="space-y-4">
-          <input type="hidden" name="next" value={params.get("next") ?? "/"} />
+          <input type="hidden" name="next" value={next} />
           <div className="space-y-2"><Label htmlFor="email">E-mail</Label><Input id="email" name="email" type="email" autoComplete="email" maxLength={254} required /></div>
-          <div className="space-y-2"><Label htmlFor="password">Senha</Label><Input id="password" name="password" type="password" autoComplete="current-password" maxLength={128} required /></div>
+          <div className="space-y-2"><Label htmlFor="password">Senha</Label><PasswordInput id="password" name="password" type="password" autoComplete="current-password" maxLength={128} required /></div>
           {state.message && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{state.message}</p>}
           <SubmitButton idleLabel="Entrar" pendingLabel="Entrando..." className="w-full" />
         </form>
-        <Link href="/auth/forgot-password" className="block text-sm font-medium text-primary underline">Esqueci a senha / ativar acesso</Link>
-        <div className="rounded-2xl border p-4"><p className="mb-3 text-sm text-muted-foreground">Ainda não tem cadastro na igreja?</p><Button asChild variant="outline" className="w-full"><Link href="/signup">Criar cadastro</Link></Button></div>
+        <Link href={destination("/auth/forgot-password")} className="block text-sm font-medium text-primary underline">Esqueci a senha / ativar acesso</Link>
+        <div className="rounded-2xl border p-4"><p className="mb-3 text-sm text-muted-foreground">Ainda não tem cadastro na igreja?</p><Button asChild variant="outline" className="w-full"><Link href={destination("/signup")}>Criar cadastro</Link></Button></div>
         {currentSession && <Button asChild className="w-full" variant="secondary"><Link href="/member">Acessar meu portal</Link></Button>}
       </CardContent>
     </Card>

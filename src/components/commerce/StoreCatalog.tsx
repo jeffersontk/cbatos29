@@ -1,10 +1,11 @@
 "use client";
+import {useQueryState} from "@/hooks/useQueryState";
 import EventDetailsDialog from "./EventDetailsDialog";
 import CatalogPhoto from "@/components/commerce/CatalogPhoto";
 
 import PaginatedList from "@/components/common/PaginatedList";
 
-import { useState, type FormEvent } from "react";
+import { type FormEvent } from "react";
 import { CalendarDays, Package, Ticket } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -108,8 +109,9 @@ export default function StoreCatalog({ products, events, viewer, cart, add, asOf
   add: SelectLine;
   asOf?: number;
 }) {
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("");
+  const [selectedEventId,setSelectedEventId]=useQueryState("event");
+  const [search,setSearch]=useQueryState("q");
+  const [category,setCategory]=useQueryState("category");
   const active = products.filter((product) => !product.archived);
   const categories = [...new Set(active.map((product) => product.category).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   const query = search.trim().toLocaleLowerCase("pt-BR");
@@ -144,9 +146,9 @@ export default function StoreCatalog({ products, events, viewer, cart, add, asOf
         )}
       </section>
       <section aria-labelledby="tickets-title" className="space-y-4">
-        <h2 id="tickets-title" className="text-2xl font-semibold tracking-tight">Eventos</h2>
+        <h2 id="tickets-title" className="text-2xl font-semibold tracking-tight">Eventos</h2>{selectedEventId&&<Button variant="outline" onClick={()=>setSelectedEventId("")}>Ver todos os eventos</Button>}
         {events.length ? (
-          <PaginatedList items={events} label="Eventos">{pageItems => <div className="grid gap-4 sm:grid-cols-2">
+          <PaginatedList items={events.filter(item=>!selectedEventId||item.id===selectedEventId)} label="Eventos">{pageItems => <div className="grid gap-4 sm:grid-cols-2">
             {pageItems.map((item) => {
               const allowed = item.admission !== "paid_members" || !!viewer?.churchMember;
               const selected = cart.some((line) => line.kind === "event" && line.eventId === item.id);
@@ -166,6 +168,7 @@ export default function StoreCatalog({ products, events, viewer, cart, add, asOf
                   </div>
                   <div className="mt-auto space-y-2"><p className="text-sm font-semibold text-primary">Ver detalhes do evento →</p>
                     {item.admission === "paid_members" && <p className="text-sm text-muted-foreground">Exclusivo para membros verificados da igreja.</p>}
+                    {!allowed && (viewer ? <p className="text-sm">Seu vínculo precisa ser verificado. Procure a administração da igreja para acompanhar a verificação.</p> : <Button asChild variant="outline" className="relative z-20"><a href={`/login?next=${encodeURIComponent(`/loja?event=${item.id}`)}`}>Entrar para reservar</a></Button>)}
                     {item.admission !== "free" && <p className="text-sm text-muted-foreground">A reserva fica pendente até a confirmação da equipe.</p>}
                     <p className="text-sm text-muted-foreground">
                       {item.available > 0 ? `${item.available} vaga(s) · Um ingresso por participante` : "Sem vagas disponíveis"}

@@ -38,7 +38,7 @@ test("member navigation offers personal modules and cell leaders only see cell m
  const base:AppSession={memberId:"person",name:"Pessoa",email:"p@test.test",source:"signup",roles:["member_common"]};
  for(const roles of [["member_common"],["cell_leader"],["cell_leader","member_common"]] as AppSession["roles"][]){
  const navigation=siteNavigation({...base,roles});const account=navigation.groups.find(group=>group.label==="Minha conta")!.items;
- for(const href of ["/member/celulas","/member#member-ebd","/member#member-events","/calendar"])assert.ok(account.some(item=>item.href===href),href);
+ for(const href of ["/member/celulas","/member/ebd","/member/eventos","/member/agenda"])assert.ok(account.some(item=>item.href===href),href);
  assert.deepEqual(navigation.groups.find(group=>group.label==="Gestão")?.items.map(item=>item.href)??[],roles.includes("cell_leader")?["/dashboard/cells"]:[]);
  }
 });

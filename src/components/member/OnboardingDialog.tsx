@@ -23,14 +23,31 @@ export default function OnboardingDialog({onCompleted}:{onCompleted?:()=>void} =
     fetch("/api/onboarding", { cache: "no-store" }).then(async response => {
       if (!response.ok) return;
       const result = await response.json() as { data?: MemberOnboardingData };
-      if (!active || !result.data || result.data.completed) return;
-      setData(result.data);
-      setMinistryIds(result.data.selectedMinistryIds);
-      setCellId(result.data.pendingCellId ?? result.data.currentCellId ?? "");
-      setOpen(true);
+      if (!active || !result.data) return;
+      const next=result.data;
+      let draft:{ministryIds?:string[];cellId?:string}={};let deferred=false;
+      try {const saved=JSON.parse(sessionStorage.getItem(`atos29:onboarding-draft:${next.memberId}`)||"{}");if(saved&&typeof saved==="object")draft=saved;deferred=sessionStorage.getItem(`atos29:onboarding-deferred:${next.memberId}`)==="1";}catch{}
+      setData(next);
+      setMinistryIds(Array.isArray(draft.ministryIds)?draft.ministryIds.filter(id=>next.ministries.some(item=>item.id===id)):next.selectedMinistryIds);
+      setCellId(next.pendingCellId??next.currentCellId??(next.cells.some(cell=>cell.id===draft.cellId)?draft.cellId!:""));
+      setOpen(!next.completed&&!deferred);
     }).catch(() => {});
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    const reopen = () => {if(data?.completed){window.location.assign("/member/participacao");return;}setOpen(true);};
+    window.addEventListener("atos29:onboarding-open", reopen);
+    return () => window.removeEventListener("atos29:onboarding-open", reopen);
+  }, [data?.completed]);
+  useEffect(() => {
+    if (data?.memberId) try { sessionStorage.setItem(`atos29:onboarding-draft:${data.memberId}`, JSON.stringify({ ministryIds, cellId })); } catch { /* Storage is optional. */ }
+  }, [data, ministryIds, cellId]);
+  function dismiss() {
+    if (saving) return;
+    if (data?.memberId) try { sessionStorage.setItem(`atos29:onboarding-deferred:${data.memberId}`, "1"); } catch { /* Storage is optional. */ }
+    setOpen(false);
+  }
 
   async function save() {
     if (saving) return;
@@ -50,13 +67,14 @@ export default function OnboardingDialog({onCompleted}:{onCompleted?:()=>void} =
     } finally { setSaving(false); }
   }
 
-  return <Dialog open={open} onOpenChange={next => { if (!saving) setOpen(next); }}>
+  return <Dialog open={open} onOpenChange={next => { if (!saving) { if(next)setOpen(true); else dismiss(); } }}>
     <DialogContent className="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-xl">
       <DialogHeader className="shrink-0"><DialogTitle>Boas-vindas ao portal</DialogTitle><DialogDescription>Vamos conhecer sua participação na igreja. Você pode preencher em poucos passos.</DialogDescription></DialogHeader>
-      <ol aria-label="Etapas do primeiro acesso" className="grid shrink-0 grid-cols-3 gap-2 text-xs">
+      {data?.canComplete === false && <div className="space-y-4"><p role="status" className="text-sm">{data.eligibilityMessage}</p><Button type="button" onClick={dismiss}>Entendi</Button></div>}
+      {data?.canComplete !== false && <ol aria-label="Etapas do primeiro acesso" className="grid shrink-0 grid-cols-3 gap-2 text-xs">
         {["Ministérios", "Célula", "Conferência"].map((label,index)=><li key={label} aria-current={step===index?"step":undefined} className={`border-t-4 pt-2 ${index<=step?"border-primary text-primary":"border-muted text-muted-foreground"}`}><span className="font-semibold">{index+1}.</span> {label}</li>)}
-      </ol>
-      {data && <form className="flex min-h-0 flex-col gap-4" onSubmit={event => { event.preventDefault(); if(step<2)setStep(step+1); else void save(); }}>
+      </ol>}
+      {data && data.canComplete !== false && <form className="flex min-h-0 flex-col gap-4" onSubmit={event => { event.preventDefault(); if(step<2)setStep(step+1); else void save(); }}>
         <div className="min-h-0 space-y-4 overflow-y-auto pr-1" key={step}>
           <h3 tabIndex={-1} ref={stepHeading} className="font-semibold outline-none">{step===0?"Em quais ministérios você atua?":step===1?"De qual célula você participa?":"Confira suas escolhas"}</h3>
           {step===0 && <>
@@ -91,7 +109,7 @@ export default function OnboardingDialog({onCompleted}:{onCompleted?:()=>void} =
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t pt-4">
-          <Button type="button" variant="ghost" disabled={saving} onClick={()=>setOpen(false)}>Agora não</Button>
+          <Button type="button" variant="ghost" disabled={saving} onClick={dismiss}>Agora não</Button>
           <div className="flex gap-2">{step>0 && <Button type="button" variant="outline" disabled={saving} onClick={()=>setStep(step-1)}>Voltar</Button>}<Button type="submit" disabled={saving}>{saving?"Salvando…":step<2?"Continuar":"Concluir"}</Button></div>
         </div>
       </form>}

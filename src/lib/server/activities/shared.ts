@@ -20,7 +20,7 @@ export function hasRole(actor: Actor, roles: AppUserRole[]) {
   return actor.member.approved && hasAnyRole(actor.member, roles);
 }
 export const eventManager = (actor: Actor) =>
-  hasRole(actor, ["admin", "cells_general_leader", "network_coordinator", "ministry_leader", "ebd_teacher"]);
+  hasRole(actor, ["admin", "cells_general_leader", "network_coordinator", "ministries_general_leader", "ministry_leader", "ebd_teacher"]);
 export const teacher = (actor: Actor, teacherId: string) =>
   actor.admin || (actor.id === teacherId && hasRole(actor, ["ebd_teacher"]));
 export const leader = (actor: Actor, leaderId: string) =>

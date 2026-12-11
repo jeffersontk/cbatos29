@@ -39,6 +39,7 @@ export default function EntrepreneurPortalClient({ initialData }: { initialData:
           <div className="space-y-1">
             <h2 id="own-businesses" className="text-2xl font-semibold tracking-tight">Meus negócios</h2>
             {canEdit && <p className="text-sm text-muted-foreground">Com a verificação de empreendedor ativa, seus anúncios entram na vitrine assim que você os publica.</p>}
+            {!churchMember && <p className="text-sm text-muted-foreground">Seu vínculo com a igreja precisa ser verificado antes de cadastrar um negócio. Procure a administração para acompanhar a verificação.</p>}
             {churchMember && !canEdit && <p className="text-sm text-muted-foreground">Solicite sua aprovação como empreendedor para cadastrar e publicar seus negócios.</p>}
             {!canEdit && ownEnterprises.some(enterprise => enterprise.status === "published") && <p className="text-sm text-muted-foreground">Suas publicações ficam ocultas na vitrine até que seu vínculo com a igreja e sua verificação como empreendedor estejam ativos.</p>}
           </div>

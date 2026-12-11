@@ -1,3 +1,4 @@
+import { sanitizeRedirectPath } from "../auth/session";
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -110,13 +111,14 @@ export function revokeCredentials(memberId: string) {
   run("DELETE FROM password_resets WHERE memberId=?", memberId);
 }
 
-async function deliverRecovery(email: string, token: string) {
+async function deliverRecovery(email: string, token: string, next: string) {
   const production = process.env.NODE_ENV === "production";
   const base = process.env.APP_BASE_URL || (!production && "http://localhost:3000");
   valid(base, "Configure APP_BASE_URL.");
   const url = new URL("/auth/reset-password", base);
   valid(!production || url.protocol === "https:", "Configure APP_BASE_URL com HTTPS.");
   url.searchParams.set("token", token);
+  url.searchParams.set("next", sanitizeRedirectPath(next, "/member"));
   const mail = { to: email, subject: "Crie uma nova senha para a Comunidade Atos 29", url: url.href, text: "Use este link em até 30 minutos para definir sua senha: " + url.href };
   const webhook = process.env.MAIL_WEBHOOK_URL;
   if (webhook) {
@@ -132,7 +134,7 @@ async function deliverRecovery(email: string, token: string) {
   await mkdir(directory, { recursive: true, mode: 0o700 });
   await writeFile(join(directory, randomUUID() + ".json"), JSON.stringify(mail, null, 2), { mode: 0o600, flag: "wx" });
 }
-export async function requestPasswordReset(input: string) {
+export async function requestPasswordReset(input: string, next = "/member") {
   if (typeof input !== "string" || input.length > 254) return;
   const email = input.trim().toLowerCase();
   const key = "recovery-" + digest(email);
@@ -147,7 +149,7 @@ export async function requestPasswordReset(input: string) {
   });
   if (token) {
     try {
-      await deliverRecovery(email, token);
+      await deliverRecovery(email, token, next);
     } catch {
       run("DELETE FROM password_resets WHERE hash=?", digest(token));
       console.error("Falha ao enviar e-mail de recuperação. Verifique APP_BASE_URL e o transporte de e-mail.");

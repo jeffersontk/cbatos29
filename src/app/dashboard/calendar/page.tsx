@@ -15,9 +15,9 @@ export default async function CalendarPage() {
   const range = calendarDateRange();
   const data = getActivitySnapshot(await getAuthToken(), undefined, range);
   const sourceLinks: CalendarSourceLinks = {
-    ebd: canAccessDashboardPath(session, "/dashboard/ebd") ? "/dashboard/ebd" : "/member#member-ebd",
-    event: canAccessDashboardPath(session, "/dashboard/events") ? "/dashboard/events" : "/member#member-events",
-    serving: "/member#member-serving",
+    ebd: canAccessDashboardPath(session, "/dashboard/ebd") ? "/dashboard/ebd" : "/member/ebd",
+    event: canAccessDashboardPath(session, "/dashboard/events") ? "/dashboard/events" : "/member/eventos",
+    serving: "/member/escalas",
   };
 
   return (

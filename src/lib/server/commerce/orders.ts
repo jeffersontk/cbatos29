@@ -1,3 +1,4 @@
+import { canManageEvent } from "../activities/event-access";
 import type { EventRecord } from "../../activities/types";
 import type { CommerceTicket, StoreOrder, StoreOrderItem } from "../../commerce/types";
 import { eventManager, getRow, identifier, now, type Input } from "../activities/shared";
@@ -78,6 +79,7 @@ export function updateOrder(actor: Actor, p: Input) {
 export function checkinTicket(actor: Actor, p: Input) {
   requireAccess(eventManager(actor));
   const event = getRow<EventRecord>("act_events", identifier(p.eventId));
+  requireAccess(canManageEvent(actor, event));
   const time = Date.now();
   valid(
     event.status === "published" &&

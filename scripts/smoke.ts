@@ -126,6 +126,7 @@ async function main() {
     assert.equal(own.family[0].name, "Familiar HTTP");
     assert.equal(own.cells.find((c: { id: string }) => c.id === cell.id).vacancies, 0);
     checked("Família persistida, isolamento entre contas e lotação protegida");
+    assert.ok((await (await get("/celulas")).text()).includes("Célula HTTP"),"public cells use live database");
     const profileResponse = await post(memberToken, "profile.save", { profile: { name: "Nome atualizado HTTP", phone: "21999990000", neighborhood: "Centro", birthday: "12/04", email: "updated@example.test" } });
     assert.equal(profileResponse.status, 200);
     const profile = (await profileResponse.json()).data;

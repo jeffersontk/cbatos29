@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef, useState, type FormEvent } from "react";
+import TrackedForm, {confirmDraftDiscard} from "@/components/common/TrackedForm";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import StatusBadge from "@/components/dashboard/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,7 @@ export default function MemberFamilyCard({
 
     if (saved) {
       form.reset();
+      form.dispatchEvent(new Event("draft-saved"));
       setEditingId(undefined);
     }
   }
@@ -57,7 +59,7 @@ export default function MemberFamilyCard({
   }
 
   return (
-    <Card className="border-border/70">
+    <Card data-family-card className="border-border/70">
       <CardHeader>
         <CardTitle className="text-xl">Minha família</CardTitle>
         <CardDescription>Familiares vinculados ocupam vagas na sua célula.</CardDescription>
@@ -77,7 +79,7 @@ export default function MemberFamilyCard({
                 {person.phone && <p className="text-sm text-muted-foreground">{person.phone}</p>}
                 {person.birthday && <p className="text-sm text-muted-foreground">Aniversário em {person.birthday}</p>}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setEditingId(person.id)} aria-label={`Editar ${person.name}`}>
+                  <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => {if(confirmDraftDiscard("[data-family-card]"))setEditingId(person.id);}} aria-label={`Editar ${person.name}`}>
                     Editar
                   </Button>
                   <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void handleRemove(person)} aria-label={`Remover ${person.name}`}>
@@ -91,7 +93,7 @@ export default function MemberFamilyCard({
           <p className="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">Nenhum familiar cadastrado.</p>
         )}
         <MemberPortalFeedback feedback={feedback} />
-        <form key={editingFamily?.id ?? "new"} onSubmit={handleSubmit} className="rounded-2xl border border-border/70 bg-muted/30 p-4">
+        <TrackedForm key={editingFamily?.id ?? "new"} onSubmit={handleSubmit} className="rounded-2xl border border-border/70 bg-muted/30 p-4">
           <fieldset disabled={busy} className="space-y-4">
             <legend className="text-sm font-semibold">{editingFamily ? "Editar familiar" : "Novo familiar"}</legend>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -119,10 +121,10 @@ export default function MemberFamilyCard({
             {!cellName && <p className="text-sm text-muted-foreground">Entre em uma célula para vincular familiares.</p>}
             <div className="flex flex-wrap gap-2">
               <Button type="submit" disabled={busy}>{saving ? "Salvando…" : editingFamily ? "Salvar familiar" : "Adicionar familiar"}</Button>
-              {editingFamily && <Button type="button" variant="outline" onClick={() => setEditingId(undefined)}>Cancelar edição</Button>}
+              {editingFamily && <Button type="button" variant="outline" onClick={() => {if(confirmDraftDiscard("[data-family-card]"))setEditingId(undefined);}}>Cancelar edição</Button>}
             </div>
           </fieldset>
-        </form>
+        </TrackedForm>
       </CardContent>
     </Card>
   );

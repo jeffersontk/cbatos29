@@ -1,4 +1,6 @@
 "use client";
+import {useQueryState} from "@/hooks/useQueryState";
+import TrackedForm, {confirmDraftDiscard} from "@/components/common/TrackedForm";
 
 import { useRef, useState, type FormEvent } from "react";
 import { CalendarDays, ClipboardCheck, Clock3, MapPin, Plus, Ticket } from "lucide-react";
@@ -52,13 +54,14 @@ function EventForm({ manager, record, onClose }: { manager: Manager; record?: Ev
         visibility: admission === "paid_public" ? "public" : visibility,
         admission,
         priceCents,
+        ...(manager.data.canAssignEventResponsible && (record || fields.get("responsibleId")) ? {responsibleId:fields.get("responsibleId") || null} : {}),
       },
     });
     if (result) onClose();
   }
 
   return (
-    <form onSubmit={save} className="space-y-4">
+    <TrackedForm onSubmit={save} className="space-y-4">
       <fieldset disabled={manager.busy} className="grid gap-3 sm:grid-cols-2">
         <ActivityInput label="Título" name="title" defaultValue={record?.title} required />
         <ActivityInput label="Local" name="location" defaultValue={record?.location} required />
@@ -83,6 +86,7 @@ function EventForm({ manager, record, onClose }: { manager: Manager; record?: Ev
             <option value="published">Publicado</option>
           </ActivitySelect>
         </ActivityField>
+        {manager.data.canAssignEventResponsible && <ActivityField label="Responsável pelo evento"><ActivitySelect name="responsibleId" defaultValue={record?.responsibleId ?? ""}><option value="">{record ? "Sem responsável atribuído" : "Criador do evento"}</option>{manager.data.eventResponsibleCandidates?.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}</ActivitySelect></ActivityField>}
         <ActivityField label="Descrição">
           <Textarea name="description" defaultValue={record?.description} rows={3} />
         </ActivityField>
@@ -90,10 +94,10 @@ function EventForm({ manager, record, onClose }: { manager: Manager; record?: Ev
       <p className="text-xs text-muted-foreground">Datas no horário de Brasília.</p>
       <p className="text-xs text-muted-foreground">Evento exclusivo exige vínculo de membro da igreja verificado pela administração. Reservas pagas não processam pagamento online nesta etapa.</p>
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose} disabled={manager.busy}>Voltar</Button>
+        <Button type="button" variant="outline" onClick={()=>{if(confirmDraftDiscard("[data-event-editor]"))onClose();}} disabled={manager.busy}>Voltar</Button>
         <Button disabled={manager.busy}>Salvar evento</Button>
       </div>
-    </form>
+    </TrackedForm>
   );
 }
 
@@ -122,14 +126,14 @@ function EventRegistrations({ manager, record }: { manager: Manager; record: Eve
   return (
     <section aria-label="Inscrições e check-in" className="space-y-4 border-t pt-4">
       {record.status === "published" && (
-        <form onSubmit={checkIn} className="space-y-2 rounded-xl border bg-muted/30 p-3">
+        <TrackedForm onSubmit={checkIn} className="space-y-2 rounded-xl border bg-muted/30 p-3">
           <p className="flex items-center gap-2 font-semibold"><ClipboardCheck className="size-4 text-primary" /> Check-in</p>
           <p className="text-sm text-muted-foreground">Use o código da inscrição confirmada de uma hora antes do início até o término.</p>
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
             <ActivityInput label="Código da inscrição" name="code" autoComplete="off" spellCheck={false} maxLength={40} required disabled={manager.busy} />
             <Button disabled={manager.busy}>Registrar presença</Button>
           </div>
-        </form>
+        </TrackedForm>
       )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -214,11 +218,11 @@ function EventEditor({ manager, record, onClose, commerceData }: { manager: Mana
 
 export default function EventsManagementClient({ initialData, commerceData }: { initialData: ActivitySnapshot; commerceData?:CommerceSnapshot }) {
   const manager = useActivityData(initialData);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected,setSelected]=useQueryState("event");
   const [status, setStatus] = useState("all");
   const trigger = useRef<HTMLButtonElement>(null);
   const filterRef = useRef<HTMLSelectElement>(null);
-  const events = manager.data.events;
+  const events = manager.data.events.filter(event=>event.canManage);
   const published = events.filter((record) => record.status === "published");
   const visible = events.filter((record) => status === "all" || record.status === status);
   const selectedEvent = events.find((record) => record.id === selected);
@@ -285,13 +289,13 @@ export default function EventsManagementClient({ initialData, commerceData }: { 
           )}</PaginatedList>
         </CardContent>
       </Card>
-      <Dialog open={showEditor} onOpenChange={(open) => { if (!open && !manager.busy) setSelected(null); }}>
+      <Dialog open={showEditor} onOpenChange={(open) => { if (!open && !manager.busy && confirmDraftDiscard("[data-event-editor]")) setSelected(""); }}>
         {showEditor && (
-          <DialogContent className="max-h-[90dvh] w-[calc(100%_-_1rem)] overflow-auto sm:max-w-2xl" onCloseAutoFocus={(event) => {
+          <DialogContent data-event-editor className="max-h-[90dvh] w-[calc(100%_-_1rem)] overflow-auto sm:max-w-2xl" onCloseAutoFocus={(event) => {
             event.preventDefault();
             (trigger.current?.isConnected ? trigger.current : filterRef.current)?.focus();
           }}>
-            <EventEditor key={selected} manager={manager} record={selectedEvent} onClose={() => setSelected(null)} commerceData={commerceData}/>
+            <EventEditor key={selected} manager={manager} record={selectedEvent} onClose={() => setSelected("")} commerceData={commerceData}/>
           </DialogContent>
         )}
       </Dialog>

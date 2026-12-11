@@ -14,6 +14,7 @@ function actor(token:string) {
 }
 function dataFor(current:Actor):MemberOnboardingData {
   return {
+    memberId:current.id,canComplete:current.member.approved,eligibilityMessage:current.member.approved?undefined:"Seu cadastro precisa ser conferido pela administração antes de solicitar novos vínculos. Você pode continuar consultando o portal.",
     completed:!!one("SELECT memberId FROM member_onboarding WHERE memberId=?",current.id),
     ministries:all("SELECT id,name FROM act_ministries WHERE archived=0 ORDER BY name COLLATE NOCASE"),
     cells:getPublicCells().map(({id,name,neighborhood,leaders})=>({id,name,neighborhood,leaders})),

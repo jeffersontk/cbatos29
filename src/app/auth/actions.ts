@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
@@ -49,7 +49,7 @@ export async function requestMemberAccessAction(_: AuthFormState, data: FormData
 
 export async function forgotPasswordAction(_: AuthFormState, data: FormData): Promise<AuthFormState> {
   if (!(await sameOrigin())) return { status: "error", message: "Origem da solicitação inválida." };
-  try { await requestPasswordReset(value(data, "email")); }
+  try { await requestPasswordReset(value(data, "email"), value(data, "next")); }
   catch { return { status: "error", message: "Não foi possível enviar a solicitação agora. Tente novamente mais tarde." }; }
   return { status: "success", message: "Se houver uma conta ativa com esse e-mail, você receberá um link para definir sua senha. Confira também a pasta de spam." };
 }

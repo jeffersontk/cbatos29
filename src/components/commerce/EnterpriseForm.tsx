@@ -1,4 +1,5 @@
 "use client";
+import TrackedForm,{confirmDraftDiscard} from "@/components/common/TrackedForm";
 
 import { useState, type FormEvent } from "react";
 
@@ -43,7 +44,7 @@ export default function EnterpriseForm({ enterprise, busy, onSave, onCancel }: {
   }
 
   return (
-    <form onSubmit={event => void submit(event)} autoComplete="off" className="space-y-4 rounded-2xl border bg-card p-5 shadow-sm">
+    <TrackedForm data-enterprise-form onSubmit={event => void submit(event)} autoComplete="off" className="space-y-4 rounded-2xl border bg-card p-5 shadow-sm">
       <div className="space-y-1">
         <h3 className="text-lg font-semibold">{enterprise ? `Editar ${enterprise.name}` : "Cadastrar negócio"}</h3>
         <p className="text-sm text-muted-foreground">Informe os contatos do negócio que você quer compartilhar com os membros da igreja.</p>
@@ -69,8 +70,8 @@ export default function EnterpriseForm({ enterprise, busy, onSave, onCancel }: {
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy}>{status === "published" ? "Publicar negócio" : "Salvar rascunho"}</Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancelar</Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={()=>{if(confirmDraftDiscard("main"))onCancel();}}>Cancelar</Button>
       </div>
-    </form>
+    </TrackedForm>
   );
 }

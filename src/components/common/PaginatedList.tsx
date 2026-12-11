@@ -1,22 +1,24 @@
 "use client";
 
-import { useId,useRef,useState,type ReactNode } from "react";
+import { useId,useRef,type ReactNode } from "react";
 import { ChevronLeft,ChevronRight,ChevronsLeft,ChevronsRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {useQueryState} from "@/hooks/useQueryState";
 import { paginate,pageSizes } from "@/lib/pagination";
 
 export default function PaginatedList<T>({items,label,children,resetKey="",initialPageSize=10,alwaysShow=false}:{
   items:T[];label:string;children:(pageItems:T[])=>ReactNode;resetKey?:string;initialPageSize?:number;alwaysShow?:boolean;
 }) {
-  const key=JSON.stringify([resetKey,items.map(item=>item&&typeof item==="object"?("id" in item?item.id:"memberId" in item?item.memberId:item):item)]);
-  const [position,setPosition]=useState({key,page:1,pageSize:initialPageSize});
-  if(position.key!==key)setPosition({key,page:1,pageSize:position.pageSize});
-  const result=paginate(items,position.key===key?position.page:1,position.pageSize);
+  const slug=label.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-");
+  const [page,setPage]=useQueryState(slug+"-page","1");
+  const [pageSize,setPageSize]=useQueryState(slug+"-size",String(initialPageSize));
+  const result=paginate(items,Number(page),Number(pageSize));
+  void resetKey;
   const id=useId();
   const top=useRef<HTMLDivElement>(null);
   const visible=alwaysShow||items.length>10;
   function changePage(page:number,fromBottom=false) {
-    setPosition({key,page,pageSize:result.pageSize});
+    setPage(String(page));
     if(fromBottom) {
       top.current?.focus({preventScroll:true});
       top.current?.scrollIntoView({block:"start",behavior:"auto"});
@@ -38,7 +40,7 @@ export default function PaginatedList<T>({items,label,children,resetKey="",initi
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
         <p role="status" aria-live="polite" aria-atomic="true" className="text-sm font-medium">{result.start}–{result.end} de {result.total}</p>
         <p className="text-xs text-muted-foreground sm:text-sm">Página {result.page} de {result.pages}</p>
-        <label htmlFor={id} className="flex items-center gap-2 text-xs text-muted-foreground">Por página<select id={id} aria-label={`Registros por página de ${label}`} value={result.pageSize} onChange={event=>setPosition({key,page:1,pageSize:Number(event.target.value)})} className="h-11 rounded-lg border bg-background px-2 text-base text-foreground md:text-sm">{pageSizes.map(size=><option key={size} value={size}>{size}</option>)}</select></label>
+        <label htmlFor={id} className="flex items-center gap-2 text-xs text-muted-foreground">Por página<select id={id} aria-label={`Registros por página de ${label}`} value={result.pageSize} onChange={event=>{setPageSize(event.target.value);setPage("1");}} className="h-11 rounded-lg border bg-background px-2 text-base text-foreground md:text-sm">{pageSizes.map(size=><option key={size} value={size}>{size}</option>)}</select></label>
       </div>
       {navigation(true)}
     </div>}

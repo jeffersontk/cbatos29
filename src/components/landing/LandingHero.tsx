@@ -1,3 +1,4 @@
+import {ebdSchedule} from "@/lib/landing/institutional";
 import Image from "next/image";
 import Link from "next/link";
 import { landingPhoto } from "@/lib/landing/photos";
@@ -22,7 +23,7 @@ export default function LandingHero({settings}:{settings:LandingSettings}) {
       </div>
       <div id="informacoes-celebracoes" className="mt-8 grid scroll-mt-24 gap-4 md:mt-12 md:grid-cols-3" aria-label="Horários e localização">
         {[
-          {title:"EBD",text:"Domingos às 9h00"},
+          {title:"EBD",text:ebdSchedule},
           {title:"Celebrações",text:celebrations},
           {title:"Estamos em",text:settings.address},
         ].map(item => <div key={item.title} className="flex min-w-0 flex-col items-center justify-center gap-3 rounded-3xl border border-white/20 bg-white/10 px-5 py-6 text-center shadow-lg backdrop-blur-xl md:min-h-32">

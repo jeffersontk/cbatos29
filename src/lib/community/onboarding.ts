@@ -1,4 +1,7 @@
 export interface MemberOnboardingData {
+  memberId?:string;
+  canComplete?:boolean;
+  eligibilityMessage?:string;
   completed:boolean;
   ministries:Array<{id:string;name:string}>;
   cells:Array<{id:string;name:string;neighborhood:string;leaders:string}>;

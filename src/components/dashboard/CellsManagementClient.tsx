@@ -1,4 +1,5 @@
 "use client";
+import TrackedForm, {confirmDraftDiscard} from "@/components/common/TrackedForm";
 
 import { useRef, useState, type FormEvent } from "react";
 import {
@@ -72,7 +73,7 @@ function CellForm({ manager, cell, assignableNetworks, canAssignLeaders, canMana
   }
 
   return (
-    <form className="space-y-4" onSubmit={save}>
+    <TrackedForm className="space-y-4" onSubmit={save}>
       <fieldset disabled={manager.busy} className="grid gap-4 sm:grid-cols-2">
         <ManagementInput label="Nome da célula" name="name" defaultValue={cell?.name} required />
         <ManagementInput label="Bairro" name="neighborhood" defaultValue={cell?.neighborhood} required />
@@ -104,10 +105,10 @@ function CellForm({ manager, cell, assignableNetworks, canAssignLeaders, canMana
         </ManagementField>
       </fieldset>
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onClose} disabled={manager.busy}>Cancelar</Button>
+        <Button type="button" variant="outline" onClick={()=>{if(confirmDraftDiscard("[data-cell-editor]"))onClose();}} disabled={manager.busy}>Cancelar</Button>
         <Button disabled={manager.busy}>Salvar célula</Button>
       </div>
-    </form>
+    </TrackedForm>
   );
 }
 
@@ -160,7 +161,7 @@ function CellParticipants({ manager, cell, canLinkUnassigned, managedCellIds }: 
         </ul>}</PaginatedList>
       )}
       {!cell.archived && candidates.length > 0 && (
-        <form onSubmit={assign} className="space-y-2 rounded-xl border bg-muted/30 p-3">
+        <TrackedForm onSubmit={assign} className="space-y-2 rounded-xl border bg-muted/30 p-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <ManagementField label={canLinkUnassigned ? "Vincular ou transferir membro" : "Transferir de outra célula"} className="min-w-0 flex-1">
               <ManagementSelect value={memberId} onChange={(event) => setMemberId(event.target.value)} disabled={manager.busy} required>
@@ -173,7 +174,7 @@ function CellParticipants({ manager, cell, canLinkUnassigned, managedCellIds }: 
           {selectedParticipant && linkedFamilyCount > 0 && (
             <p className="text-xs text-muted-foreground">{linkedFamilyCount} {linkedFamilyCount === 1 ? "familiar acompanha" : "familiares acompanham"} o membro no vínculo.</p>
           )}
-        </form>
+        </TrackedForm>
       )}
       {!canLinkUnassigned && !cell.archived && candidates.length === 0 && (
         <p className="text-sm text-muted-foreground">Novos participantes entram após a aprovação de um pedido de entrada.</p>
@@ -245,7 +246,7 @@ function ExpansionForm({
   }
 
   return (
-    <form className="space-y-4 rounded-xl border bg-muted/30 p-4" onSubmit={save}>
+    <TrackedForm className="space-y-4 rounded-xl border bg-muted/30 p-4" onSubmit={save}>
       <fieldset disabled={manager.busy} className="grid gap-3 sm:grid-cols-2">
         <ManagementInput label="Bairro" name="neighborhood" defaultValue={request?.neighborhood} required />
         <ManagementInput label="Pessoas interessadas" name="interestedPeople" type="number" min={1} max={100_000} step={1} defaultValue={request?.interestedPeople ?? 1} required />
@@ -259,10 +260,10 @@ function ExpansionForm({
         )}
       </fieldset>
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="outline" disabled={manager.busy} onClick={onClose}>Cancelar</Button>
+        <Button type="button" variant="outline" disabled={manager.busy} onClick={()=>{if(confirmDraftDiscard("[data-cell-editor]"))onClose();}}>Cancelar</Button>
         <Button disabled={manager.busy}>Salvar pedido</Button>
       </div>
-    </form>
+    </TrackedForm>
   );
 }
 
@@ -445,9 +446,9 @@ export default function CellsManagementClient({ initialData, isAdmin, memberId }
         </Card>
       </section>
 
-      <Dialog open={displayEditor} onOpenChange={(open) => { if (!open && !busy) setSelectedCellId(null); }}>
+      <Dialog open={displayEditor} onOpenChange={(open) => { if (!open && !busy && confirmDraftDiscard("[data-cell-editor]")) setSelectedCellId(null); }}>
         {displayEditor && (
-          <DialogContent className="max-h-[90dvh] w-[calc(100%_-_1rem)] overflow-auto sm:max-w-2xl" onCloseAutoFocus={(event) => {
+          <DialogContent data-cell-editor className="max-h-[90dvh] w-[calc(100%_-_1rem)] overflow-auto sm:max-w-2xl" onCloseAutoFocus={(event) => {
             event.preventDefault();
             (editorTrigger.current?.isConnected ? editorTrigger.current : cellFilterRef.current)?.focus();
           }}>

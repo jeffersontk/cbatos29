@@ -24,12 +24,12 @@ test("a sole subleader can schedule but cannot manage members, events or communi
 test("general ministry leadership inherits leader modules and operations without admin privileges", async () => {
   const {executeCommunityAction} = await import("../src/lib/server/community");
   const {ministry, group} = setup();
-  for (const route of ["/dashboard/members", "/dashboard/events", "/dashboard/communication", "/dashboard/ministries", "/dashboard/calendar"]) {
+  for (const route of ["/dashboard/events", "/dashboard/communication", "/dashboard/ministries", "/dashboard/calendar"]) {
     assert.equal(canAccessDashboardPath(lead, route), true);
     assert.equal(canAccessDashboardPath(general, route), true);
   }
   for (const route of ["/dashboard/landing", "/dashboard/finance", "/dashboard/entrepreneurs", "/dashboard/store", "/dashboard/transmission"]) assert.equal(canAccessDashboardPath(general, route), false);
-  assert.doesNotThrow(() => executeCommunityAction(general, "member.save", {member: {name: "New member", email: "new@test.test", roles: ["member_common"]}}));
+  assert.throws(() => executeCommunityAction(general, "member.save", {member: {name: "New member", email: "new@test.test", roles: ["member_common"]}}));
   assert.doesNotThrow(() => act(general, "event.save", {event: {title: "General event", location: "Templo", startAt: future(120), endAt: future(180), capacity: 20, status: "published", visibility: "members"}}));
   assert.doesNotThrow(() => act(general, "ministry.role.create", {id: ministry.id, name: "Fotografia"}));
   assert.doesNotThrow(() => act(general, "volunteer.save", {volunteer: {ministryId: ministry.id, memberId: other.memberId, role: "Fotografia", active: true}}));

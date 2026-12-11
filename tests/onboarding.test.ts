@@ -14,6 +14,16 @@ beforeEach(()=>{
 });
 afterEach(()=>{closeDatabase();if(previous===undefined)delete process.env.COMMUNITY_DB_PATH;else process.env.COMMUNITY_DB_PATH=previous;});
 
+test("onboarding exposes self eligibility before offering a blocked completion",()=>{
+  assert.equal(getOnboarding(token).memberId,"person");
+  assert.equal(getOnboarding(token).canComplete,true);
+  run("UPDATE members SET approved=0 WHERE id='person'");
+  const data=getOnboarding(token);
+  assert.equal(data.canComplete,false);
+  assert.ok(data.eligibilityMessage);
+  assert.throws(()=>completeOnboarding(token,{ministryIds:[],cellId:null}));
+});
+
 test("first access offers only active options and creates reviewed requests without granting roles",()=>{
   run("UPDATE act_ministries SET archived=1 WHERE id='media'");
   assert.equal(getOnboarding(token).completed,false);

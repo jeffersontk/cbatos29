@@ -1,4 +1,6 @@
-﻿import type { FormEvent } from "react";
+"use client";
+import TrackedForm from "@/components/common/TrackedForm";
+import type { FormEvent } from "react";
 
 import StatusBadge from "@/components/dashboard/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -24,8 +26,10 @@ const googleLinkFeedback = {
 export type GoogleLinkResult = keyof typeof googleLinkFeedback;
 
 export default function MemberProfileCard({
-  profile, emailChange, googleLinkResult, busy, saving, feedback, save,
+  profile, emailChange, googleLinkResult, googleConfigured = false, googleLinked = false, busy, saving, feedback, save,
 }: {
+  googleConfigured?: boolean;
+  googleLinked?: boolean;
   profile: CommunityMember;
   emailChange?: ProfileChange;
   googleLinkResult?: GoogleLinkResult;
@@ -47,7 +51,7 @@ export default function MemberProfileCard({
       ...(email && { email }),
     });
 
-    if (saved) form.reset();
+    if (saved) { form.reset(); form.dispatchEvent(new Event("draft-saved")); }
   }
 
   return (
@@ -61,12 +65,12 @@ export default function MemberProfileCard({
         <section aria-labelledby="profile-google-heading" className="space-y-3 rounded-xl border border-border/70 p-4">
           <h4 id="profile-google-heading" className="font-semibold">Acesso com Google</h4>
           <p className="text-sm text-muted-foreground">Use uma conta Google com o mesmo e-mail de acesso do portal.</p>
-          <Button asChild variant="outline">
+          {googleLinked ? <p role="status" className="text-sm">Conta Google conectada.</p> : !googleConfigured ? <p className="text-sm text-muted-foreground">O acesso com Google está indisponível no momento. Continue usando seu e-mail e senha.</p> : <Button asChild variant="outline">
             <a href="/auth/google?mode=link&next=/member/perfil">Conectar conta Google</a>
-          </Button>
+          </Button>}
           <MemberPortalFeedback feedback={googleLinkResult ? googleLinkFeedback[googleLinkResult] : undefined} />
         </section>
-        <form key={JSON.stringify([profile.name, profile.email, profile.phone, profile.neighborhood, profile.birthday])} onSubmit={handleSubmit}>
+        <TrackedForm key={JSON.stringify([profile.name, profile.email, profile.phone, profile.neighborhood, profile.birthday])} onSubmit={handleSubmit}>
           <fieldset disabled={busy} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="profile-name">Nome completo</Label>
@@ -101,7 +105,7 @@ export default function MemberProfileCard({
             )}
             <Button type="submit" disabled={busy}>{saving ? "Salvando…" : "Salvar perfil"}</Button>
           </fieldset>
-        </form>
+        </TrackedForm>
         <MemberPortalFeedback feedback={feedback} />
       </CardContent>
     </Card>

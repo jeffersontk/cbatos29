@@ -49,7 +49,7 @@ export interface CommerceSnapshot {
 export type CommerceAction = "product.save" | "product.archive" | "order.update" | "order.cancel"
   | "entrepreneur.request" | "entrepreneur.review" | "ticket.checkin" | "enterprise.save" | "enterprise.archive" | "membership.verify" | "enterprise.comment" | "enterprise.comment.remove";
 export interface CheckoutInput {
-  requestId: string; name: string; email: string; phone: string; notes: string; items: CartLine[];
+  receiptToken?: string; requestId: string; name: string; email: string; phone: string; notes: string; items: CartLine[];
 }
 export interface OrderReceipt { order: StoreOrder; tickets: CommerceTicket[] }
 export interface CheckoutResult extends OrderReceipt { accessToken: string; message: string }

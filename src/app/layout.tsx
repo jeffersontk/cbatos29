@@ -21,7 +21,7 @@ export default function RootLayout({
   const {settings}=getLandingDocument();
   return (
     <html lang="pt-BR">
-      <body className="system-glass font-sans antialiased"><NavigationSettingsProvider settings={{branding:{name:settings.siteName,subtitle:settings.siteSubtitle},showDonation:settings.donationEnabled}}>{children}</NavigationSettingsProvider></body>
+      <body className="system-glass font-sans antialiased"><NavigationSettingsProvider settings={{branding:{name:settings.siteName,subtitle:settings.siteSubtitle},showDonation:settings.donationEnabled,address:settings.address,serviceTimes:settings.serviceTimes,footerText:settings.footerText}}>{children}</NavigationSettingsProvider></body>
     </html>
   );
 }
