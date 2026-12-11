@@ -5,16 +5,16 @@ cadastro geral de membros ou gestão geral de eventos/calendário. Portal aprese
 células, eventos/calendário e EBD. Líder administra apenas suas células. Papéis
 acumulados preservam capacidades explícitas dos outros papéis.
 
-- [ ] Restringir rotas/menu e entrada padrão. Admin mantém gestão geral; demais
+- [x] Restringir rotas/menu e entrada padrão. Admin mantém gestão geral; demais
   perfis entram no portal e acessam apenas os módulos autorizados.
-- [ ] Lista de integrantes da própria célula, com somente id/nome/célula e marca
+- [x] Lista de integrantes da própria célula, com somente id/nome/célula e marca
   de liderança. Não expor contatos, dados pastorais ou integrantes de outra célula.
-- [ ] Onboarding persistente para contas existentes e novas, incluindo Google:
+- [x] Onboarding persistente para contas existentes e novas, incluindo Google:
   seleção múltipla de ministérios e uma célula, com opções de nenhuma participação
   e adiar. Não conceder papéis nem vínculos aprovados automaticamente.
-- [ ] Solicitar célula pelo fluxo existente e registrar interesse nos ministérios,
+- [x] Solicitar célula pelo fluxo existente e registrar interesse nos ministérios,
   preservando vínculos/solicitações já existentes. Transação atômica e idempotente.
-- [ ] Testar papéis combinados, acesso direto, escopo, privacidade, onboarding,
+- [x] Testar papéis combinados, acesso direto, escopo, privacidade, onboarding,
   primeira sessão/retorno, UI, HTTP e build; revisar; publicar com backup.
 
 Ruling: escolhas do onboarding são autodeclarações e seguem confirmação existente
@@ -30,3 +30,7 @@ pendingCellId:string|null; selectedMinistryIds:string[].
 Contrato CommunitySnapshot: cellParticipants?:{id,name,cellId,isLeader}[];
 canManageOwnCells?:boolean. Dados calculados no servidor, não por papel enviado
 pelo cliente. GET /api/community?view=member e página SSR fornecem o mesmo escopo.
+
+Verificado e publicado: release 4791cca, backup data-2026-12-11_003825.tgz.
+183 testes, 36 cenários HTTP, lint e build aprovados. HTTPS público, login/logout,
+GET do onboarding autenticado e páginas pessoais confirmados após deploy.
