@@ -61,3 +61,7 @@ A revisão automática de aprovação bloqueou iniciar a prévia local para a co
 ## Publicação
 
 SSH em `100.121.83.15:22` retornou timeout; Tailscale local informou `NoState`. Restabelecer a conexão e executar a atualização autorizada com backup antes da migração. Conferir saúde, HTTPS, login e versão após o deploy. A revisão independente final também não foi concluída: os agentes anteriores atingiram o limite de uso; houve revisão e validação pelo agente principal.
+
+## Publicação concluída — 11/12/2026
+Conexão Tailscale restabelecida. Versão 1ca04ee publicada com sucesso pelo atualizar-site; backup prévio em /srv/apps/site-atos29/backups/data-2026-12-11_130246.tgz. Verificação HTTPS no domínio público aprovada, incluindo login/logout, APIs autenticadas, onboarding e páginas pessoais/administrativas. Esta atualização substitui a pendência de publicação registrada acima; a conferência visual e a revisão independente continuam com os limites descritos.
+
