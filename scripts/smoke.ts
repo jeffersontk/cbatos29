@@ -134,6 +134,7 @@ async function main() {
     assert.equal(profile.profileChanges[0].email, "updated@example.test");
     checked("Alteração sensível de e-mail aguarda revisão sem trocar o login");
     const login = await submit("/login", { email: process.env.ADMIN_EMAIL!, password: process.env.ADMIN_PASSWORD!, next: "/dashboard" });
+    assert.match(login.headers.get("set-cookie") || "", /Max-Age=2592000/i);
     assert.equal(login.status, 303);
     assert.equal(login.headers.get("location"), "/portal");
     const sessionCookie = login.headers.get("set-cookie")!;

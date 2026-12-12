@@ -5,6 +5,7 @@ import {tmpdir} from "node:os";
 import {join,resolve} from "node:path";
 import {createServer} from "node:net";
 import {randomBytes} from "node:crypto";
+import {createHash} from "node:crypto";
 import {canAccessDashboardPath,type AppUserRole} from "../src/lib/auth/session";
 
 import {toPortalHref} from "../src/lib/portal/routes";
@@ -51,6 +52,24 @@ async function main(){
       for(const path of ['/api/landing','/api/broadcast']){const response=await get(path,account.token);assert.equal(response.status,account.roles.includes('admin')?200:403,`${account.roles}:${path}`);await response.text();checks++;}
     }
     for(const path of ['/api/community','/api/activities','/api/commerce','/api/platform','/api/onboarding']){assert.equal((await get(path)).status,401,path);checks++;}
+    const sliding=accounts[accounts.length-1];
+    const slidingHash=createHash('sha256').update(sliding.token).digest('hex');
+    const lifetime=30*24*60*60*1000;
+    const beforeRenew=Date.now();
+    db.run('UPDATE sessions SET expiresAt=? WHERE hash=?',beforeRenew+60*60*1000,slidingHash);
+    const renewal=await get('/api/community?view=member',sliding.token);
+    assert.equal(renewal.status,200);await renewal.text();
+    assert.match(renewal.headers.get('set-cookie')??'',/Max-Age=2592000/i);
+    const renewedExpiry=db.one<{expiresAt:number}>('SELECT expiresAt FROM sessions WHERE hash=?',slidingHash)!.expiresAt;
+    assert.ok(renewedExpiry>=beforeRenew+lifetime&&renewedExpiry<=Date.now()+lifetime);checks++;
+    const publicRead=await get('/api/activities/public',sliding.token);assert.equal(publicRead.status,200);await publicRead.text();
+    assert.equal(publicRead.headers.get('set-cookie'),null);
+    assert.equal(db.one<{expiresAt:number}>('SELECT expiresAt FROM sessions WHERE hash=?',slidingHash)!.expiresAt,renewedExpiry);checks++;
+    db.run('UPDATE sessions SET expiresAt=? WHERE hash=?',Date.now()-1,slidingHash);
+    const expiredApi=await get('/api/community',sliding.token);assert.equal(expiredApi.status,401);await expiredApi.text();
+    assert.equal(expiredApi.headers.get('set-cookie'),null);
+    const expiredPage=await get('/portal',sliding.token);assert.equal(expiredPage.status,307);
+    assert.equal(new URL(expiredPage.headers.get('location')!,base).pathname,'/login');checks++;
     const account=accounts[0];
     db.run('UPDATE members SET roles=? WHERE id=?',JSON.stringify(['member_common']),account.id);
     assert.equal((await get('/portal/membros',account.token)).status,307);checks++;

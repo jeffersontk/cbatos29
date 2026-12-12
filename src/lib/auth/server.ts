@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 
 import { AUTH_COOKIE_NAME, type AppSession } from "@/lib/auth/session";
 import { createSession, resolveSession, revokeSession } from "@/lib/server/auth";
+import { sessionCookieOptions } from "./session-policy";
 
 export async function getAuthSession() {
   const cookieStore = await cookies();
@@ -20,13 +21,7 @@ export async function setAuthSession(session: AppSession) {
   if (!session.memberId) throw new Error("Conta sem identificador.");
   const previous = cookieStore.get(AUTH_COOKIE_NAME)?.value;
   if (previous) revokeSession(previous);
-  cookieStore.set(AUTH_COOKIE_NAME, createSession(session.memberId), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 8,
-  });
+  cookieStore.set(AUTH_COOKIE_NAME, createSession(session.memberId), sessionCookieOptions());
 }
 
 export async function clearAuthSession() {

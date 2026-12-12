@@ -1,4 +1,5 @@
 import { sanitizeRedirectPath } from "../auth/session";
+import { SESSION_LIFETIME_MS } from "../auth/session-policy";
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -9,7 +10,6 @@ import { hasBroadcastAssignment, hasMinistryManagementAssignment } from "./broad
 
 const loginWindow = 15 * 60_000;
 const resetWindow = 30 * 60_000;
-const sessionLifetime = 8 * 60 * 60_000;
 const dummySalt = randomBytes(16).toString("hex");
 const dummyDigest = scryptSync(randomBytes(32), dummySalt, 64).toString("hex");
 const dummyPasswordHash = dummySalt + "." + dummyDigest;
@@ -93,7 +93,7 @@ export function createSession(memberId: string) {
   transaction(() => {
     valid(one("SELECT id FROM members WHERE id=? AND archived=0", memberId), "Conta indisponível.");
     run("DELETE FROM sessions WHERE expiresAt<=?", Date.now());
-    run("INSERT INTO sessions(hash,memberId,expiresAt) VALUES(?,?,?)", digest(token), memberId, Date.now() + sessionLifetime);
+    run("INSERT INTO sessions(hash,memberId,expiresAt) VALUES(?,?,?)", digest(token), memberId, Date.now() + SESSION_LIFETIME_MS);
   });
   return token;
 }
@@ -102,6 +102,20 @@ export function resolveSession(token?: string | null): AppSession | null {
   const row = one<LoginRow>(`SELECT ${loginColumns} FROM sessions s JOIN members m ON m.id=s.memberId
     WHERE s.hash=? AND s.expiresAt>? AND m.archived=0`, digest(token), Date.now());
   return row ? sessionFor(row) : null;
+}
+
+/** Extend only a currently valid credential. Internal permission reads do not renew it. */
+export function renewSession(token?: string | null): { session: AppSession; expiresAt: number } | null {
+  if (!token || !/^[\w-]{43}$/.test(token)) return null;
+  return transaction(() => {
+    const now = Date.now();
+    const row = one<LoginRow & { expiresAt: number }>(`SELECT ${loginColumns}, s.expiresAt FROM sessions s JOIN members m ON m.id=s.memberId
+      WHERE s.hash=? AND s.expiresAt>? AND m.archived=0`, digest(token), now);
+    if (!row) return null;
+    const expiresAt = Math.max(row.expiresAt, now + SESSION_LIFETIME_MS);
+    run("UPDATE sessions SET expiresAt=? WHERE hash=?", expiresAt, digest(token));
+    return { session: sessionFor(row), expiresAt };
+  });
 }
 export function revokeSession(token?: string | null) {
   if (token) run("DELETE FROM sessions WHERE hash=?", digest(token));
