@@ -9,10 +9,15 @@
 - [x] RED: testes de prazo inicial, renovação de cookie/banco, expiração após 30 dias sem uso, sessões antigas, dispositivos independentes e rejeição de revogados/arquivados.
 - [x] GREEN: política em `src/lib/auth/session-policy.ts`, renovação em `src/lib/server/auth.ts`, cookie inicial em `src/lib/auth/server.ts` e proxy para APIs/navegação.
 - [x] HTTP: verificar Set-Cookie de login e de API privada, público sem renovação, sessão vencida recebendo 401 e redirect no portal.
-- [ ] Suíte completa, lint/build, revisão e publicação com backup; conferir login/logout/portal em produção.
+- [x] Suíte completa, lint/build, revisão e publicação com backup; conferir login/logout/portal em produção.
 
 ## Verificação
 - 248 testes passaram; cinco regressões novas cobrem a janela renovável, exclusões, PUT dos editores, checkout autenticado e revogação.
 - 772 checagens HTTP de acesso/renovação e 36 cenários de fluxo passaram em bancos temporários. Cookie inicial e renovado usam Max-Age=2592000; API vencida retorna 401 e portal retorna ao login.
 - Lint e build aprovados. Revisão independente apontou renovação em PUT, corrigida com teste RED/GREEN e reconferida; sem outros achados importantes.
 - Logout, reset de senha, arquivamento e permissões cumulativas continuam cobertos. Nenhuma alteração de dados reais ou seed.
+
+## Publicação concluída
+- Versão de aplicação 3f21797 publicada pelo atualizar-site; backup prévio: /srv/apps/site-atos29/backups/data-2026-12-12_113944.tgz.
+- Conferência HTTPS no domínio público: cookie específico cb_atos29_session emitido e renovado com Max-Age=2592000; login/logout, onboarding e páginas do portal aprovados.
+- Não foi necessário migrar esquema nem encerrar sessões válidas existentes. Sessões já vencidas continuam exigindo novo login.
