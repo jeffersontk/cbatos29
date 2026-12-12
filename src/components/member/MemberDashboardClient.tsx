@@ -20,7 +20,10 @@ import type { ActivitySnapshot } from "@/lib/activities/types";
 import type { CommerceSnapshot } from "@/lib/commerce/types";
 
 
+import type {FamilyLinkAction,FamilyLinkPayload} from "@/lib/community/family-links";
+
 type PortalMutation =
+  | {action:FamilyLinkAction;payload:FamilyLinkPayload}
   | { action: "profile.save"; payload: { profile: Partial<CommunityMember> } }
   | { action: "family.save"; payload: { family: Partial<CommunityFamily> } }
   | { action: "family.delete"; payload: { id: string } }
@@ -131,6 +134,9 @@ export default function MemberDashboardClient({
             />
             <MemberFamilyCard
               family={family}
+              links={community.familyLinks}
+              refresh={()=>{void updateCommunity("family");}}
+              runLink={(action,payload)=>updateCommunity("family",{action,payload})}
               memberId={profile.id}
               cellName={currentCell?.name}
               busy={busy}
@@ -147,6 +153,7 @@ export default function MemberDashboardClient({
           <MemberCellCard currentCell={currentCell} cells={cells} requests={requests} participants={community.cellParticipants} approved={profile.approved} requestedSeats={1 + linkedFamilyCount} busy={busy} sending={busySection === "cell"} feedback={feedback.cell} requestCell={(cellId) => updateCommunity("cell", { action: "cell.request", payload: { cellId } })} />
         </> : <>
           <header className="space-y-2"><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Olá, {profile.name.split(" ")[0]}</h1><p className="max-w-xl text-sm leading-relaxed text-muted-foreground">Aqui você acompanha sua participação e os próximos encontros da comunidade.</p></header>
+          {community.familyLinks?.some(link=>link.relativeId===profile.id&&link.status==='pending')&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4"><p className="text-sm font-medium">Você recebeu uma solicitação de vínculo familiar.</p><Button asChild variant="outline"><Link href="/portal/conta#minha-familia">Revisar solicitações</Link></Button></div>}
           {activityData && <MemberOverview data={activityData} cellName={currentCell?.name} cellSchedule={currentCell?.schedule}/>}
           <PortalResponsibilities session={session}/>
 

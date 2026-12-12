@@ -536,6 +536,31 @@ async function main() {
       assert.deepEqual(Object.keys(participant).sort(),["cellId","id","isLeader","name"]);
     }
     checked("Membro recebe apenas nomes da própria célula, com indicação de liderança e sem dados privados");
+    const familyOwner=await hierarchyPerson('FamiliaResponsavel','member_common');
+    const familyRelative=await hierarchyPerson('FamiliaExistente','member_common');
+    const familyUnrelated=await hierarchyPerson('FamiliaAlheio','member_common');
+    const familySearch=(token:string|undefined,origin=base)=>fetch(base+'/api/family/search',{method:'POST',headers:{...(token?{Cookie:cookie(token)}:{}),Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({query:'Familia Existente'})});
+    assert.equal((await familySearch(undefined)).status,401);
+    assert.equal((await familySearch(familyOwner.token,'https://outside.test')).status,403);
+    const searchResponse=await familySearch(familyOwner.token);assert.equal(searchResponse.status,200);
+    const candidates=(await searchResponse.json()).data.candidates;
+    assert.ok(candidates.some((row:{id:string})=>row.id===familyRelative.id));
+    for(const row of candidates)assert.deepEqual(Object.keys(row).sort(),['id','name']);
+    const phoneFree=await post(familyOwner.token,'family.save',{family:{name:'Crianca HTTP',relationship:'Filho(a)'}});assert.equal(phoneFree.status,200);
+    assert.equal((await phoneFree.json()).data.family[0].phone,'');
+    const linkResponse=await post(familyOwner.token,'family.link.request',{relativeId:familyRelative.id,relationship:'Cônjuge'});assert.equal(linkResponse.status,200);
+    const familyLink=(await linkResponse.json()).data.familyLinks.find((row:{relativeId:string})=>row.relativeId===familyRelative.id);
+    assert.equal(familyLink.status,'pending');
+    assert.equal((await post(familyOwner.token,'family.link.respond',{id:familyLink.id,accept:true})).status,403);
+    assert.equal((await post(adminToken,'family.link.respond',{id:familyLink.id,accept:true})).status,403);
+    assert.equal((await post(familyUnrelated.token,'family.link.respond',{id:familyLink.id,accept:true})).status,403);
+    const consent=await post(familyRelative.token,'family.link.respond',{id:familyLink.id,accept:true});assert.equal(consent.status,200);
+    assert.equal((await consent.json()).data.familyLinks.find((row:{id:string})=>row.id===familyLink.id).status,'accepted');
+    const relativeSnapshot=(await (await get('/api/community?view=member',familyRelative.token)).json()).data;
+    assert.deepEqual(relativeSnapshot.members.map((row:{id:string})=>row.id),[familyRelative.id]);assert.equal(relativeSnapshot.members[0].cellId,null);
+    assert.equal((await post(familyRelative.token,'family.link.remove',{id:familyLink.id})).status,200);
+    assert.equal((await get('/portal/conta',familyRelative.token)).status,200);
+    checked('Familiares sem telefone e vínculo com cadastro existente exigem consentimento sem expor dados privados');
     console.log(`${checks} verificações HTTP concluídas; banco temporário independente.`);
   } catch (error) {
     console.error(logs);

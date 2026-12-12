@@ -135,3 +135,10 @@ test("profile does not duplicate cell operations from its dedicated module",()=>
  const html=renderPortal();
  assert.doesNotMatch(html,/Solicitar transferência|Gerenciar minhas células|Integrantes da minha célula/);
 });
+
+test("home directs recipients to pending family requests without exposing another profile",()=>{
+ const snapshot:CommunitySnapshot={members:[member],cells:[],family:[],requests:[],expansionRequests:[],profileChanges:[],audit:[],familyLinks:[{id:"link",memberId:"parent",memberName:"Pessoa que convida",relativeId:member.id,relativeName:member.name,relationship:"Outro familiar",status:"pending",createdAt:"2026-12-12T12:00:00Z"}]};
+ const html=renderToStaticMarkup(createElement(MemberDashboardClient,{session,snapshot}));
+ assert.match(html,/Revisar solicitações/);assert.match(html,/href="\/portal\/conta#minha-familia"/);
+ assert.doesNotMatch(html,/Pessoa que convida/);
+});

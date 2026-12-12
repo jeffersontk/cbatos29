@@ -113,6 +113,9 @@ export function snapshot(actor: Actor, view?: "member"): CommunitySnapshot {
       AND (? OR m.cellId IS NULL OR m.cellId IN (SELECT value FROM json_each(?))) ORDER BY m.name`,Number(actor.admin||actor.generalCellLeader),scope):[],
     cellLeadership:{managedCellIds:managed,canCreateCells:!view&&(actor.admin||actor.generalCellLeader||(actor.networkCoordinator&&networks.some(n=>n.coordinatorIds.includes(id)))),canAssignLeaders:!view&&(actor.admin||actor.generalCellLeader||actor.networkCoordinator),canManageNetworks:!view&&(actor.admin||actor.generalCellLeader)},
     members, cells: available, family,
+    familyLinks: all(`SELECT f.id,f.memberId,m.name memberName,f.relativeId,r.name relativeName,f.relationship,f.status,f.createdAt,f.respondedAt
+      FROM family_links f JOIN members m ON m.id=f.memberId JOIN members r ON r.id=f.relativeId
+      WHERE m.archived=0 AND r.archived=0 AND (f.memberId IN (SELECT value FROM json_each(?)) OR f.relativeId IN (SELECT value FROM json_each(?))) ORDER BY f.createdAt DESC`, JSON.stringify(members.filter(m=>!m.archived).map(m=>m.id)),JSON.stringify(members.filter(m=>!m.archived).map(m=>m.id))),
     requests: all(`SELECT r.id,r.memberId,m.name memberName,r.cellId,c.name cellName,r.status,r.createdAt
       FROM cell_requests r JOIN members m ON m.id=r.memberId JOIN cells c ON c.id=r.cellId
       WHERE ${requestCondition} ORDER BY r.rowid DESC`, ...requestParams),

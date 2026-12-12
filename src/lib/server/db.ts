@@ -77,6 +77,12 @@ const migrations = [
   `ALTER TABLE enterprises ADD COLUMN imageUrl TEXT NOT NULL DEFAULT ''; ALTER TABLE store_products ADD COLUMN imageUrl TEXT NOT NULL DEFAULT ''; ALTER TABLE act_events ADD COLUMN imageUrl TEXT NOT NULL DEFAULT '';`,
   `CREATE TABLE member_onboarding (memberId TEXT PRIMARY KEY REFERENCES members(id), completedAt TEXT NOT NULL);`,
   `ALTER TABLE act_events ADD COLUMN creatorId TEXT REFERENCES members(id); ALTER TABLE act_events ADD COLUMN responsibleId TEXT REFERENCES members(id); CREATE INDEX event_responsible ON act_events(responsibleId);`,
+  `CREATE TABLE family_links (
+    id TEXT PRIMARY KEY,memberId TEXT NOT NULL REFERENCES members(id),relativeId TEXT NOT NULL REFERENCES members(id),
+    relationship TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('pending','accepted','rejected','cancelled')),
+    requestedBy TEXT NOT NULL REFERENCES members(id),createdAt TEXT NOT NULL,respondedAt TEXT,CHECK(memberId<>relativeId)
+  ); CREATE UNIQUE INDEX family_links_active_pair ON family_links(min(memberId,relativeId),max(memberId,relativeId)) WHERE status IN ('pending','accepted');
+  CREATE INDEX family_links_recipient ON family_links(relativeId);`,
 ];
 
 let connection: DatabaseSync | undefined;

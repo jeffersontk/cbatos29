@@ -171,7 +171,7 @@ export function saveFamily(actor: Actor, input: Input, requestedOwner: unknown) 
   const owner = familyOwner(actor, ownerId);
   const name = field(input.name ?? current?.name, "nome", true);
   const relationship = field(input.relationship ?? current?.relationship, "parentesco", true);
-  const phone = phoneNumber(input.phone ?? current?.phone, true);
+  const phone = phoneNumber(input.phone ?? current?.phone ?? "", false);
   const birthday = field(input.birthday ?? current?.birthday ?? "", "nascimento");
   const status = choice(input.status ?? current?.status ?? "Ativo", ["Ativo", "Em acompanhamento"] as const, "o status");
   const linked = boolean(input.linkedToCell ?? Boolean(current?.linkedToCell));

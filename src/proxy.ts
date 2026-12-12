@@ -6,7 +6,7 @@ import { sessionCookieOptions } from "@/lib/auth/session-policy";
 
 const privateApis = new Set([
   '/api/community', '/api/activities', '/api/activities/materials', '/api/commerce', '/api/commerce/checkout',
-  '/api/platform', '/api/onboarding', '/api/landing', '/api/landing/image', '/api/broadcast',
+  '/api/platform', '/api/onboarding', '/api/family/search', '/api/landing', '/api/landing/image', '/api/broadcast',
 ]);
 function isActivity(request: NextRequest, privateApi: boolean) {
   if (!['GET','POST','PUT'].includes(request.method)) return false;

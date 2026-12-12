@@ -1,4 +1,6 @@
 "use client";
+import FamilyLinkPicker from "@/components/member/FamilyLinkPicker";
+import FamilyLinksList from "@/components/member/FamilyLinksList";
 
 import {useQueryState} from "@/hooks/useQueryState";
 
@@ -86,6 +88,9 @@ const auditLabels: Record<CommunityAction, string> = {
   "family.save": "Salvou familiar",
 
   "family.delete": "Excluiu familiar",
+  "family.link.request": "Solicitou vínculo familiar",
+  "family.link.respond": "Respondeu vínculo familiar",
+  "family.link.remove": "Desvinculou familiar",
 
   "cell.save": "Salvou célula",
 
@@ -132,7 +137,14 @@ function accountBadge(member: CommunityMember) {
 }
 
 
-function FamilyEditor({
+function FamilyEditor(props:{manager:CommunityManagement;member:CommunityMember;family?:CommunityFamily;onClose:()=>void}) {
+  const [mode,setMode]=useState<"dependent"|"link"|null>(props.family?"dependent":null);
+  if(mode==="dependent")return <FamilyDependentEditor {...props}/>;
+  if(mode==="link")return <FamilyLinkPicker key={props.member.id} memberId={props.member.id} busy={props.manager.busy} onRequest={async(relativeId,relationship)=>{const result=await props.manager.run("family.link.request",{memberId:props.member.id,relativeId,relationship});return Boolean(result);}} onClose={props.onClose}/>;
+  return <div className="space-y-3 rounded-xl border p-4"><p className="text-sm text-muted-foreground">Cadastre um familiar sem conta ou solicite um vínculo com alguém já cadastrado.</p><div className="flex flex-wrap gap-2"><Button type="button" onClick={()=>setMode("dependent")}>Familiar sem conta</Button><Button type="button" variant="outline" onClick={()=>setMode("link")}>Vincular cadastro existente</Button><Button type="button" variant="ghost" onClick={props.onClose}>Cancelar</Button></div></div>;
+}
+
+function FamilyDependentEditor({
 
   manager, member, family, onClose,
 
@@ -158,8 +170,6 @@ function FamilyEditor({
 
         birthday: textValue(fields, "birthday"),
 
-        phone: textValue(fields, "phone"),
-
         status: textValue(fields, "status") as FamilyConnectionStatus,
 
         linkedToCell: fields.has("linkedToCell"),
@@ -183,7 +193,6 @@ function FamilyEditor({
 
         <ManagementInput label="Parentesco" name="relationship" defaultValue={family?.relationship} required />
 
-        <ManagementInput label="Telefone do familiar" name="phone" type="tel" defaultValue={family?.phone} required />
 
         <ManagementInput label="Aniversário do familiar" name="birthday" defaultValue={family?.birthday} placeholder="Ex. 12 de abril" />
 
@@ -442,6 +451,7 @@ function MemberEditor({ manager, member, isAdmin, canEdit, onClose }: MemberEdit
 
           {!families.length && <p className="text-sm text-muted-foreground">Nenhum familiar cadastrado.</p>}
 
+          <FamilyLinksList memberId={member.id} links={manager.data.familyLinks??[]} busy={manager.busy} canRespond={false} run={async(action,payload)=>Boolean(await manager.run(action,payload))}/>
           {families.map((family) => (
 
             <div key={family.id} className="space-y-2">
@@ -452,7 +462,7 @@ function MemberEditor({ manager, member, isAdmin, canEdit, onClose }: MemberEdit
 
                   <p className="font-medium">{family.name}</p>
 
-                  <p className="text-sm text-muted-foreground">{family.relationship}{family.phone ? ` · ${family.phone}` : ""}</p>
+                  <p className="text-sm text-muted-foreground">{family.relationship}</p>
 
                 </div>
 

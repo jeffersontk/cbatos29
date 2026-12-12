@@ -1,3 +1,4 @@
+import type { CommunityFamilyLink } from "./family-links";
 import type { Member, FamilyMember } from "../platform/types";
 import type { AppUserRole } from "../auth/session";
 
@@ -58,6 +59,7 @@ export interface AuditEntry {
   createdAt: string;
 }
 export interface CommunitySnapshot {
+  familyLinks?: CommunityFamilyLink[];
   cellParticipants?: Array<{id:string;name:string;cellId:string;isLeader:boolean}>;
   canManageOwnCells?: boolean;
   cellLeaderCandidates?:Array<{id:string;name:string;email?:string}>;
@@ -79,6 +81,6 @@ export type CommunityAction =
   | "network.save"
   | "member.save" | "member.archive" | "member.approve" | "member.import"
   | "profile.save" | "profile.review"
-  | "family.save" | "family.delete"
+  | "family.save" | "family.delete" | "family.link.request" | "family.link.respond" | "family.link.remove"
   | "cell.save" | "cell.archive" | "cell.assign"
   | "cell.request" | "cell.review" | "expansion.save";
