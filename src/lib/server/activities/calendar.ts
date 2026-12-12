@@ -1,3 +1,4 @@
+import { birthdayMonthDay } from "../../activities/birthday";
 import { randomUUID } from "node:crypto";
 import type { ActivityCalendarItem, ActivitySnapshot, ManualCalendarEntry } from "../../activities/types";
 import { all, run } from "../db";
@@ -80,10 +81,13 @@ export function resolveRange(range?: ActivityRange) {
 }
 export function calendarAction(actor: Actor, action: string, p: Input) {
   if (action === "calendar.birthday") {
+    const visible = boolean(p.visible);
+    const member = getRow<{birthday: string}>("members", actor.id);
+    valid(!visible || birthdayMonthDay(member.birthday), "Preencha e salve um aniversário válido no perfil antes de exibi-lo na agenda.");
     run(
       "INSERT INTO birthday_preferences VALUES(?,?) ON CONFLICT(memberId) DO UPDATE SET visible=excluded.visible",
       actor.id,
-      Number(boolean(p.visible)),
+      Number(visible),
     );
     return actor.id;
   }
@@ -224,11 +228,10 @@ export function deriveCalendar(
     const firstYear = new Date(wall(range.start)).getUTCFullYear(),
       lastYear = new Date(wall(range.end)).getUTCFullYear();
     for (const m of birthdays) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(m.birthday)) continue;
-      const born = Date.parse(m.birthday + "T00:00:00Z");
-      if (!Number.isFinite(born) || new Date(born).toISOString().slice(0, 10) !== m.birthday) continue;
+      const monthDay = birthdayMonthDay(m.birthday);
+      if (!monthDay) continue;
       for (let y = firstYear; y <= lastYear; y++) {
-        const date = y + m.birthday.slice(4),
+        const date = y + monthDay,
           stamp = Date.parse(date + "T00:00:00Z");
         if (new Date(stamp).toISOString().slice(0, 10) !== date) continue;
         const start = startOfLocalDay(stamp),

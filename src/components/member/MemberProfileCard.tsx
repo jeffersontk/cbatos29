@@ -88,7 +88,7 @@ export default function MemberProfileCard({
             </div>
             <div className="space-y-2">
               <Label htmlFor="profile-birthday">Aniversário</Label>
-              <Input id="profile-birthday" name="birthday" defaultValue={profile.birthday} placeholder="Ex. 12 de abril" />
+              <Input id="profile-birthday" name="birthday" defaultValue={profile.birthday} placeholder="Ex. 12 de abril ou 12/04/1990" />
             </div>
             <div className="space-y-2">
               <Label htmlFor="profile-email">Novo e-mail de acesso</Label>

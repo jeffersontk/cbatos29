@@ -269,6 +269,23 @@ test("calendar omits invalid month days and private entries, birthdays require e
   assert.throws(() => publicView({ from: "2026-01-01", to: "2028-01-01" }));
 });
 
+test("birthday consent supports legacy profile dates and rejects missing or impossible dates", () => {
+  const range = {from: "2027-04-01", to: "2027-04-30"};
+  for (const birthday of ["12 de abril", "12/04/1990", "1990-04-12"]) {
+    run("UPDATE members SET birthday=? WHERE id=?", birthday, person.memberId!);
+    act(person, "calendar.birthday", {visible: true});
+    const item = view(other, undefined, range).calendar.find(i => i.sourceId === person.memberId && i.source === "birthday");
+    assert.ok(item);
+    assert.match(item.startAt, /^2027-04-12/);
+    assert.equal(publicView(range).calendar.some(i => i.source === "birthday"), false);
+  }
+  for (const birthday of ["", "31 de abril", "1990-02-29"]) {
+    run("UPDATE members SET birthday=? WHERE id=?", birthday, person.memberId!);
+    assert.throws(() => act(person, "calendar.birthday", {visible: true}), /aniversário válido/);
+    act(person, "calendar.birthday", {visible: false});
+  }
+});
+
 test("simultaneous registrations use one seat and archive/capacity changes promote the oldest eligible person", async () => {
   const date = { startAt: time(90), endAt: time(180) };
   const event = act(admin, "event.save", {

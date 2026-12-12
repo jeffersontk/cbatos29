@@ -85,3 +85,10 @@ test("EBD cards link to details without expanding lessons and ministry interest 
   assert.match(details, /Materiais da turma/);
   assert.match(details, /Cancelar matrícula/);
 });
+
+ test("legacy profile birthday enables consent and missing birthday has a correction link", () => {
+  const html = renderToStaticMarkup(React.createElement(MemberPrivacyCard, {initialData: empty, birthday: "12 de abril"}));
+  assert.doesNotMatch(html, /disabled=""/);
+  const missing = renderToStaticMarkup(React.createElement(MemberPrivacyCard, {initialData: empty, birthday: ""}));
+  assert.match(missing, /href="#profile-birthday"/);
+ });
