@@ -18,7 +18,7 @@ import { ArrowLeft } from "lucide-react";
 
 export default function LoginPageClient({ currentSession, googleConfigured = false,appearance }: { currentSession: AppSession | null; googleConfigured?: boolean;appearance?:LoginAppearance }) {
   const params = useSearchParams();
-  const next = sanitizeRedirectPath(params.get("next"), "/member");
+  const next = sanitizeRedirectPath(params.get("next"), "/portal");
   const destination = (path: string) => `${path}?next=${encodeURIComponent(next)}`;
   const [state, action] = useActionState(loginAction, { status: "idle" } as AuthFormState);
   return <AuthShell currentSession={currentSession} glass loginAppearance={appearance}>
@@ -40,7 +40,7 @@ export default function LoginPageClient({ currentSession, googleConfigured = fal
         </form>
         <Link href={destination("/auth/forgot-password")} className="block text-sm font-medium text-primary underline">Esqueci a senha / ativar acesso</Link>
         <div className="rounded-2xl border p-4"><p className="mb-3 text-sm text-muted-foreground">Ainda não tem cadastro na igreja?</p><Button asChild variant="outline" className="w-full"><Link href={destination("/signup")}>Criar cadastro</Link></Button></div>
-        {currentSession && <Button asChild className="w-full" variant="secondary"><Link href="/member">Acessar meu portal</Link></Button>}
+        {currentSession && <Button asChild className="w-full" variant="secondary"><Link href="/portal">Acessar meu portal</Link></Button>}
       </CardContent>
     </Card>
   </AuthShell>;

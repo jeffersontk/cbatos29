@@ -10,23 +10,23 @@ import { canAccessDashboardPath, hasDashboardAccess } from "@/lib/auth/session";
 
 const navItems = [
   { href: "/dashboard", label: "Visão geral", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/landing", label: "Personalizar site", icon: PanelsTopLeft, exact: true },
-  { href: "/dashboard/transmission", label: "Transmissão", icon: PanelsTopLeft, exact: true },
-  { href: "/dashboard/members", label: "Membros", icon: Users, exact: true },
-  { href: "/dashboard/ebd", label: "EBD", icon: GraduationCap, exact: true },
-  { href: "/dashboard/events", label: "Eventos", icon: Sparkles, exact: true },
-  { href: "/dashboard/cells", label: "Células", icon: Home, exact: true },
-  { href: "/dashboard/calendar", label: "Calendário", icon: Calendar, exact: true },
-  { href: "/dashboard/store", label: "Loja", icon: ShoppingBag, exact: true },
-  { href: "/dashboard/entrepreneurs", label: "Empreendedores", icon: Briefcase, exact: true },
-  { href: "/dashboard/ministries", label: "Ministérios", icon: Church, exact: true },
-  { href: "/dashboard/finance", label: "Financeiro", icon: Wallet, exact: true },
+  { href: "/portal/administracao/site", label: "Personalizar site", icon: PanelsTopLeft, exact: true },
+  { href: "/portal/administracao/transmissao", label: "Transmissão", icon: PanelsTopLeft, exact: true },
+  { href: "/portal/membros", label: "Membros", icon: Users, exact: true },
+  { href: "/portal/ebd/gestao", label: "EBD", icon: GraduationCap, exact: true },
+  { href: "/portal/eventos/gestao", label: "Eventos", icon: Sparkles, exact: true },
+  { href: "/portal/celulas/gestao", label: "Células", icon: Home, exact: true },
+  { href: "/portal/agenda/gestao", label: "Calendário", icon: Calendar, exact: true },
+  { href: "/portal/loja/gestao", label: "Loja", icon: ShoppingBag, exact: true },
+  { href: "/portal/empreendedores/gestao", label: "Empreendedores", icon: Briefcase, exact: true },
+  { href: "/portal/ministerios/gestao", label: "Ministérios", icon: Church, exact: true },
+  { href: "/portal/administracao/financeiro", label: "Financeiro", icon: Wallet, exact: true },
 ];
 
 export default async function DashboardShell({ children }: Readonly<{ children: React.ReactNode }>) {
   const session = await getAuthSession();
   if (!session) redirect("/login?next=/dashboard");
-  if (!hasDashboardAccess(session)) redirect("/member");
+  if (!hasDashboardAccess(session)) redirect("/portal");
   const visibleNavItems = navItems.filter((item) => canAccessDashboardPath(session, item.href));
 
 

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {canAccessDashboardPath,getDefaultRedirectForSession,type AppSession,type AppUserRole} from "../src/lib/auth/session";
-import {siteNavigation} from "../src/lib/navigation";
+import {portalNavigation,portalModuleTabs} from "../src/lib/portal/navigation";
+import {toPortalHref} from "../src/lib/portal/routes";
+import {canAccessPortalPath} from "../src/lib/auth/session";
 
 const roles:AppUserRole[]=["admin","ministries_general_leader","ministry_leader","ministry_subleader","cell_leader","cells_general_leader","network_coordinator","ebd_teacher","store_manager","member_common"];
 // Independent current route contract. Passing this matrix proves composition and
@@ -26,17 +28,18 @@ test("all 1024 role subsets and four derived-capability states keep navigation a
   for(let bits=0;bits<2**roles.length;bits++)for(let flags=0;flags<4;flags++){
     const selected=roles.filter((_,index)=>bits&(1<<index));
     const session:AppSession={memberId:"audit",name:"Audit",email:"audit@example.test",source:"imported",roles:selected,canManageBroadcast:Boolean(flags&1),canManageMinistries:Boolean(flags&2)};
-    const links=siteNavigation(session).groups.find(group=>group.label==="Gestão")?.items??[];
+    const links=portalNavigation(session).flatMap(group=>group.items).flatMap(item=>[item,...portalModuleTabs(session,item.key)]);
     for(const [path,allowed] of Object.entries(matrix)){
       const expected=selected.some(role=>allowed.includes(role)) || (path==="/dashboard/transmission"&&Boolean(flags&1)) || (path==="/dashboard/ministries"&&Boolean(flags&2));
       assert.equal(canAccessDashboardPath(session,path),expected,`${selected.join("+")}:${flags}:${path}`);
-      if(path!=="/dashboard/communication")assert.equal(links.some(item=>item.href===path),expected,`navigation:${selected}:${flags}:${path}`);
+      if(!["/dashboard","/dashboard/communication","/dashboard/finance"].includes(path))assert.equal(links.some(item=>item.href===toPortalHref(path)),expected,`navigation:${selected}:${flags}:${path}`);
       if(path!=="/dashboard")assert.equal(canAccessDashboardPath(session,path+"/resource"),expected,`nested:${selected}:${flags}:${path}`);
+      if(path!=="/dashboard")assert.equal(canAccessPortalPath(session,toPortalHref(path)),expected,`portal:${selected}:${flags}:${path}`);
       checks++;
     }
     assert.equal(canAccessDashboardPath(session,"/dashboard/unknown"),selected.includes("admin"));
     assert.equal(canAccessDashboardPath(session,"/dashboard/store-escape"),selected.includes("admin"));
-    assert.equal(getDefaultRedirectForSession(session),selected.includes("admin")?"/dashboard":"/member");
+    assert.equal(getDefaultRedirectForSession(session),"/portal");
   }
   assert.equal(checks,53248);
 });

@@ -6,7 +6,7 @@ import BroadcastManagementClient from "@/components/activities/BroadcastManageme
 
 export default async function TransmissionPage(){
   const session=await getAuthSession();
-  if(!session) redirect("/login?next=/dashboard/transmission");
-  if(!canAccessDashboardPath(session,"/dashboard/transmission")) redirect(getDefaultRedirectForSession(session));
+  if(!session) redirect("/login?next=/portal/administracao/transmissao");
+  if(!canAccessDashboardPath(session,"/portal/administracao/transmissao")) redirect(getDefaultRedirectForSession(session));
   return <BroadcastManagementClient initialData={getBroadcastDocument(await getAuthToken())}/>;
 }

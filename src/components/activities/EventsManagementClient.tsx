@@ -236,7 +236,7 @@ export default function EventsManagementClient({ initialData, commerceData }: { 
 
   return (
     <DashboardLayout title="Eventos e inscrições" subtitle="Organize eventos gratuitos, pagos públicos e exclusivos da igreja. A cobrança online será integrada depois."
-      actions={[{ label: "Abrir calendário", href: "/dashboard/calendar", variant: "outline" }]}
+      actions={[{ label: "Abrir calendário", href: "/portal/agenda/gestao", variant: "outline" }]}
     >
       <section className="kpi-grid" aria-label="Resumo de eventos">
         <KpiCard title="Eventos publicados" value={String(published.length)} helper="Disponíveis conforme a visibilidade escolhida." icon={CalendarDays} />

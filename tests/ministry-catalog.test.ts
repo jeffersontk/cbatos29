@@ -18,7 +18,7 @@ test("ministry detail access respects authoritative scope instead of selecting a
 
 test("ministry cards expose the current leader and a stable individual detail link",()=>{
   const html=renderToStaticMarkup(createElement(MinistryCards,{ministries:[{id:"genesis",name:"Gênesis",description:"Mídia",leaderId:"leader",leaderName:"Responsável atual",openRoles:["Câmera"],archived:false,volunteers:5}]}));
-  assert.match(html,/href="\/dashboard\/ministries\/genesis"/);
+  assert.match(html,/href="\/portal\/ministerios\/gestao\/genesis"/);
   assert.match(html,/Responsável atual/);
   assert.match(html,/Gênesis/);
   assert.match(html,/5 integrantes/);

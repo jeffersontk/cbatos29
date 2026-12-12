@@ -17,7 +17,7 @@ export default async function MemberProfilePage({
   const session = await getAuthSession();
 
   if (!session?.memberId || !hasMemberPortalAccess(session)) {
-    redirect("/login?next=/member/perfil");
+    redirect("/login?next=/portal/conta");
   }
 
   const { google } = await searchParams;

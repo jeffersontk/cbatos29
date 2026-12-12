@@ -76,7 +76,7 @@ test("EBD cards link to details without expanding lessons and ministry interest 
     ministries: [{id:"ministry",name:"Louvor",description:"Música",leaderId:"leader",leaderName:"Líder",openRoles:[],archived:false,volunteers:0}]
   };
   const html = renderToStaticMarkup(React.createElement(MemberActivitiesClient,{initialData:data}));
-  assert.match(html, /href="\/member\/ebd\/class"/);
+  assert.match(html, /href="\/portal\/ebd\/class"/);
   assert.match(html, /Ver detalhes/);
   assert.match(html, /Quero servir/);
   assert.doesNotMatch(html, /Sua disponibilidade|<textarea|Cancelar matrícula|Aulas e presença|Materiais da turma|Presenças:/);

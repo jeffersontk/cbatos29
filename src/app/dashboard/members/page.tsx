@@ -7,8 +7,8 @@ import { getCommunitySnapshot } from "@/lib/server/community";
 
 export default async function MembersPage() {
   const session = await getAuthSession();
-  if (!session) redirect("/login?next=/dashboard/members");
-  if (!canAccessDashboardPath(session, "/dashboard/members")) redirect(getDefaultRedirectForSession(session));
+  if (!session) redirect("/login?next=/portal/membros");
+  if (!canAccessDashboardPath(session, "/portal/membros")) redirect(getDefaultRedirectForSession(session));
 
   return (
     <MembersManagementClient

@@ -15,7 +15,7 @@ import type { AppSession } from "@/lib/auth/session";
 
 export default function SignupPageClient({ currentSession, googleConfigured = false }: { currentSession: AppSession | null; googleConfigured?: boolean }) {
   const params = useSearchParams();
-  const next = sanitizeRedirectPath(params.get("next"), "/member");
+  const next = sanitizeRedirectPath(params.get("next"), "/portal");
   const destination = (path: string) => `${path}?next=${encodeURIComponent(next)}`;
   const [state, action] = useActionState(requestMemberAccessAction, { status: "idle" } as AuthFormState);
   return <AuthShell currentSession={currentSession}>

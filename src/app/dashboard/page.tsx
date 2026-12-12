@@ -10,7 +10,7 @@ export default async function DashboardPage() {
   if (!session) redirect("/login");
   if (!canAccessDashboardPath(session, "/dashboard")) redirect(getDefaultRedirectForSession(session));
   const data = getCommunitySnapshot(session);
-  const orders = canAccessDashboardPath(session,"/dashboard/store")
+  const orders = canAccessDashboardPath(session,"/portal/loja/gestao")
     ? getCommerceSnapshot(await getAuthToken()).orders : [];
   return <DashboardHome session={session}
     people={data.members.filter(member=>!member.archived).length}

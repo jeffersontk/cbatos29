@@ -7,8 +7,8 @@ import { getActivitySnapshot } from "@/lib/server/activities";
 
 export default async function EbdPage() {
   const session = await getAuthSession();
-  if (!session) redirect("/login?next=/dashboard/ebd");
-  if (!canAccessDashboardPath(session, "/dashboard/ebd")) redirect(getDefaultRedirectForSession(session));
+  if (!session) redirect("/login?next=/portal/ebd/gestao");
+  if (!canAccessDashboardPath(session, "/portal/ebd/gestao")) redirect(getDefaultRedirectForSession(session));
 
   return <EbdManagementClient initialData={getActivitySnapshot(await getAuthToken())} session={session} />;
 }

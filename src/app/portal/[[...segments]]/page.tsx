@@ -1,0 +1,66 @@
+import {notFound,redirect} from 'next/navigation';
+import {getAuthSession} from '@/lib/auth/server';
+import {canAccessPortalPath} from '@/lib/auth/session';
+import {resolvePortalRoute} from '@/lib/portal/routes';
+import MemberHome from '@/app/member/page';
+import MemberCells from '@/app/member/celulas/page';
+import MemberProfile from '@/app/member/perfil/page';
+import MemberEbd from '@/app/member/ebd/page';
+import MemberEbdDetail from '@/app/member/ebd/[id]/page';
+import MemberEvents from '@/app/member/eventos/page';
+import MemberCalendar from '@/app/member/agenda/page';
+import MemberMinistries from '@/app/member/participacao/page';
+import MemberServing from '@/app/member/escalas/page';
+import MemberOrders from '@/app/member/pedidos/page';
+import MemberBusinesses from '@/app/empreendedores/meus-negocios/page';
+import ManageCells from '@/app/dashboard/cells/page';
+import ManageMembers from '@/app/dashboard/members/page';
+import ManageEbd from '@/app/dashboard/ebd/page';
+import ManageEvents from '@/app/dashboard/events/page';
+import ManageMinistries from '@/app/dashboard/ministries/page';
+import ManageMinistryDetail from '@/app/dashboard/ministries/[id]/page';
+import ManageCalendar from '@/app/dashboard/calendar/page';
+import ManageStore from '@/app/dashboard/store/page';
+import ManageEntrepreneurs from '@/app/dashboard/entrepreneurs/page';
+import ManageLanding from '@/app/dashboard/landing/page';
+import ManageBroadcast from '@/app/dashboard/transmission/page';
+import ManageFinance from '@/app/dashboard/finance/page';
+import ManageCommunication from '@/app/dashboard/communication/page';
+
+export const dynamic='force-dynamic';
+export default async function PortalPage({params,searchParams}:{params:Promise<{segments?:string[]}>;searchParams:Promise<Record<string,string|string[]|undefined>>}){
+  const {segments=[]}=await params;
+  const path='/portal'+(segments.length?'/'+segments.join('/'):'');
+  const route=resolvePortalRoute(path);
+  if(!route)notFound();
+  const session=await getAuthSession();
+  if(!session)redirect('/login?next='+encodeURIComponent(path));
+  if(!canAccessPortalPath(session,path))redirect('/portal');
+  switch(route.source){
+    case '/member':return <MemberHome searchParams={searchParams}/>;
+    case '/member/celulas':return <MemberCells/>;
+    case '/member/perfil':return <MemberProfile searchParams={searchParams}/>;
+    case '/member/ebd':return <MemberEbd/>;
+    case '/member/eventos':return <MemberEvents/>;
+    case '/member/agenda':return <MemberCalendar/>;
+    case '/member/participacao':return <MemberMinistries/>;
+    case '/member/escalas':return <MemberServing/>;
+    case '/member/pedidos':return <MemberOrders/>;
+    case '/empreendedores/meus-negocios':return <MemberBusinesses/>;
+    case '/dashboard/cells':return <ManageCells/>;
+    case '/dashboard/members':return <ManageMembers/>;
+    case '/dashboard/ebd':return <ManageEbd/>;
+    case '/dashboard/events':return <ManageEvents/>;
+    case '/dashboard/ministries':return <ManageMinistries/>;
+    case '/dashboard/calendar':return <ManageCalendar/>;
+    case '/dashboard/store':return <ManageStore/>;
+    case '/dashboard/entrepreneurs':return <ManageEntrepreneurs/>;
+    case '/dashboard/landing':return <ManageLanding/>;
+    case '/dashboard/transmission':return <ManageBroadcast/>;
+    case '/dashboard/finance':return <ManageFinance/>;
+    case '/dashboard/communication':return <ManageCommunication/>;
+  }
+  if(route.source.startsWith('/member/ebd/'))return <MemberEbdDetail params={Promise.resolve({id:route.source.slice('/member/ebd/'.length)})}/>;
+  if(route.source.startsWith('/dashboard/ministries/'))return <ManageMinistryDetail params={Promise.resolve({id:route.source.slice('/dashboard/ministries/'.length)})}/>;
+  notFound();
+}

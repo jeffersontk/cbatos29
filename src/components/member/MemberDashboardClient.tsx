@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 
 
-import NavigationClient from "@/components/NavigationClient";
+import PortalResponsibilities from "@/components/portal/PortalResponsibilities";
 
 import { Button } from "@/components/ui/button";
 import { type AppSession } from "@/lib/auth/session";
@@ -18,7 +18,7 @@ import { type PortalFeedback } from "./MemberPortalFeedback";
 import MemberOverview from "./MemberOverview";
 import type { ActivitySnapshot } from "@/lib/activities/types";
 import type { CommerceSnapshot } from "@/lib/commerce/types";
-import OnboardingDialog from "./OnboardingDialog";
+
 
 type PortalMutation =
   | { action: "profile.save"; payload: { profile: Partial<CommunityMember> } }
@@ -96,10 +96,10 @@ export default function MemberDashboardClient({
 
   if (!profile || profile.archived) {
     return (
-      <main className="mx-auto max-w-7xl space-y-4 px-4 py-8">
+      <div className="space-y-4">
         <h1 className="text-2xl font-semibold">Cadastro indisponível</h1>
-        <Button asChild><Link href="/login?next=/member">Entrar no portal</Link></Button>
-      </main>
+        <Button asChild><Link href="/login?next=/portal">Entrar no portal</Link></Button>
+      </div>
     );
   }
 
@@ -113,12 +113,10 @@ export default function MemberDashboardClient({
   const busy = busySection !== null;
 
   return (
-    <div className="glass-app-background min-h-screen">
-      <OnboardingDialog onCompleted={() => { void updateCommunity("refresh"); }} />
-      <NavigationClient position="sticky" session={profile.approved ? {...session,roles:profile.roles} : {...session,roles:["member_common"],canManageBroadcast:false,canManageMinistries:false}} />
-      <main className="mx-auto min-w-0 max-w-7xl space-y-6 px-4 py-5 sm:py-8">
+    <div className="min-w-0 space-y-6">
+      <div className="min-w-0 space-y-6">
         {view === "profile" ? <>
-        <h1 className="text-2xl font-semibold">Meu perfil e família</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-semibold">Meu perfil e família</h1><Button type="button" variant="outline" onClick={()=>window.dispatchEvent(new Event("atos29:onboarding-open"))}>Minha participação na igreja</Button></div>
         <div className="grid min-w-0 items-start gap-6 lg:grid-cols-2">
             <MemberProfileCard
               profile={profile}
@@ -142,39 +140,18 @@ export default function MemberDashboardClient({
               remove={(id) => updateCommunity("family", { action: "family.delete", payload: { id } })}
             />
         </div>
-        <Link href="/member/participacao" className="inline-flex min-h-11 items-center text-primary underline">Ministérios e participação</Link>
+        <Link href="/portal/ministerios" className="inline-flex min-h-11 items-center text-primary underline">Ministérios e participação</Link>
         {activityData && <MemberPrivacyCard initialData={activityData} birthday={profile.birthday} />}
-        <div id="minha-celula" className="scroll-mt-6"><MemberCellCard
-            participants={community.cellParticipants}
-            canManageOwnCells={community.canManageOwnCells}
-            currentCell={currentCell}
-            cells={cells}
-            requests={requests}
-            approved={profile.approved}
-            requestedSeats={1 + linkedFamilyCount}
-            busy={busy}
-            sending={busySection === "cell"}
-            feedback={feedback.cell}
-            requestCell={(cellId) => updateCommunity("cell", { action: "cell.request", payload: { cellId } })}
-          /></div>
         </> : view === "cells" ? <>
           <h1 className="text-2xl font-semibold">Células</h1>
           <MemberCellCard currentCell={currentCell} cells={cells} requests={requests} participants={community.cellParticipants} canManageOwnCells={community.canManageOwnCells} approved={profile.approved} requestedSeats={1 + linkedFamilyCount} busy={busy} sending={busySection === "cell"} feedback={feedback.cell} requestCell={(cellId) => updateCommunity("cell", { action: "cell.request", payload: { cellId } })} />
         </> : <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><h1 className="break-words text-2xl font-semibold sm:text-3xl">Olá, {profile.name.split(" ")[0]}</h1><p className="mt-1 text-sm text-muted-foreground">Acompanhe suas escalas, eventos e estudos.</p></div>
-            <Button asChild variant="outline"><Link href="/member/perfil">Meu perfil e família</Link></Button>
-          </div>
-        <button type="button" className="text-sm text-primary underline" onClick={()=>window.dispatchEvent(new Event("atos29:onboarding-open"))}>Concluir ou revisar meu primeiro acesso</button>
-        <nav aria-label="Acessos do portal" className="grid gap-3 sm:grid-cols-3">
-          <Button asChild variant="outline"><Link href="/member/celulas">Células</Link></Button>
-          <Button asChild variant="outline"><Link href="/member/eventos">Eventos e calendário</Link></Button>
-          <Button asChild variant="outline"><Link href="/member/ebd">EBD</Link></Button>
-        </nav>
-        {activityData && <MemberOverview data={activityData} />}
+          <header className="space-y-2"><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Olá, {profile.name.split(" ")[0]}</h1><p className="max-w-xl text-sm leading-relaxed text-muted-foreground">Aqui você acompanha sua participação e os próximos encontros da comunidade.</p></header>
+          {activityData && <MemberOverview data={activityData} cellName={currentCell?.name} cellSchedule={currentCell?.schedule}/>}
+          <PortalResponsibilities session={session}/>
 
         </>}
-      </main>
+      </div>
     </div>
   );
 }

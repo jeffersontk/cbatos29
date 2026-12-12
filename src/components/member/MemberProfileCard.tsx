@@ -66,7 +66,7 @@ export default function MemberProfileCard({
           <h4 id="profile-google-heading" className="font-semibold">Acesso com Google</h4>
           <p className="text-sm text-muted-foreground">Use uma conta Google com o mesmo e-mail de acesso do portal.</p>
           {googleLinked ? <p role="status" className="text-sm">Conta Google conectada.</p> : !googleConfigured ? <p className="text-sm text-muted-foreground">O acesso com Google está indisponível no momento. Continue usando seu e-mail e senha.</p> : <Button asChild variant="outline">
-            <a href="/auth/google?mode=link&next=/member/perfil">Conectar conta Google</a>
+            <a href="/auth/google?mode=link&next=/portal/conta">Conectar conta Google</a>
           </Button>}
           <MemberPortalFeedback feedback={googleLinkResult ? googleLinkFeedback[googleLinkResult] : undefined} />
         </section>

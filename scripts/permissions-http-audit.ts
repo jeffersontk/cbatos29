@@ -7,6 +7,8 @@ import {createServer} from "node:net";
 import {randomBytes} from "node:crypto";
 import {canAccessDashboardPath,type AppUserRole} from "../src/lib/auth/session";
 
+import {toPortalHref} from "../src/lib/portal/routes";
+
 async function main(){
   assert.ok(existsSync(resolve('.next/BUILD_ID')),'Run npm run build before this isolated HTTP audit');
   const directory=mkdtempSync(join(tmpdir(),'atos29-permission-http-'));
@@ -37,15 +39,21 @@ async function main(){
     assert.ok(ready,logs);
     for(const account of accounts){
       const session=auth.activeMemberSession(account.id)!;
-      for(const path of routes){const response=await get(path,account.token);const expected=canAccessDashboardPath(session,path)?200:307;assert.equal(response.status,expected,`${account.roles}:${path}`);await response.text();checks++;}
+      for(const path of routes){
+        const allowed=canAccessDashboardPath(session,path);const canonical=toPortalHref(path);
+        const legacy=await get(path,account.token);assert.equal(legacy.status,307,`legacy:${account.roles}:${path}`);
+        assert.equal(new URL(legacy.headers.get('location')!,base).pathname,allowed?canonical:'/portal');await legacy.text();checks++;
+        const response=await get(canonical,account.token);assert.equal(response.status,path==='/dashboard'||allowed?200:307,`${account.roles}:${canonical}`);
+        const html=await response.text();if(response.status===200){assert.equal((html.match(/<main\b/g)||[]).length,1,'one main landmark');assert.ok(!html.includes('Trocar de área'),'no area switch');}checks++;
+      }
       for(const path of ['/api/community?view=member','/api/activities?view=member','/api/commerce?view=member']){const response=await get(path,account.token);assert.equal(response.status,200,`${account.roles}:${path}`);const result=await response.json();if(path.startsWith('/api/community'))assert.deepEqual(result.data.members.map((m:{id:string})=>m.id),[account.id]);checks++;}
-      for(const path of ['/member/eventos','/member/ebd','/member/agenda','/member/participacao']){const response=await get(path,account.token);assert.equal(response.status,200,path);await response.text();checks++;}
+      for(const path of ['/portal/eventos','/portal/ebd','/portal/agenda','/portal/ministerios','/portal/conta','/portal/pedidos','/portal/negocios','/portal/celulas','/portal/escalas']){const response=await get(path,account.token);assert.equal(response.status,200,path);await response.text();checks++;}
       for(const path of ['/api/landing','/api/broadcast']){const response=await get(path,account.token);assert.equal(response.status,account.roles.includes('admin')?200:403,`${account.roles}:${path}`);await response.text();checks++;}
     }
     for(const path of ['/api/community','/api/activities','/api/commerce','/api/platform','/api/onboarding']){assert.equal((await get(path)).status,401,path);checks++;}
     const account=accounts[0];
     db.run('UPDATE members SET roles=? WHERE id=?',JSON.stringify(['member_common']),account.id);
-    assert.equal((await get('/dashboard/members',account.token)).status,307);checks++;
+    assert.equal((await get('/portal/membros',account.token)).status,307);checks++;
     assert.equal((await get('/api/landing',account.token)).status,403);checks++;
     db.run('UPDATE members SET archived=1 WHERE id=?',account.id);
     assert.equal((await get('/api/community',account.token)).status,401);checks++;

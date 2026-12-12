@@ -312,7 +312,7 @@ export default function CellsManagementClient({ initialData, isAdmin, memberId }
     <DashboardLayout
       title="Células e expansão"
       subtitle="Gerencie a ocupação das células, acompanhe os pedidos de entrada e planeje novos grupos."
-      actions={[{ label: "Ver membros", href: "/dashboard/members", variant: "outline" }]}
+      actions={[{ label: "Ver membros", href: "/portal/membros", variant: "outline" }]}
     >
       <section className="kpi-grid" aria-label="Resumo de células">
         <KpiCard title="Células ativas" value={String(activeCells.length)} helper="Grupos ativos no seu escopo." icon={House} />

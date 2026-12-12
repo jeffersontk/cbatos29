@@ -8,14 +8,14 @@ import { getActivitySnapshot } from "@/lib/server/activities";
 
 export default async function MinistriesPage() {
   const session = await getAuthSession();
-  if (!session) redirect("/login?next=/dashboard/ministries");
-  if (!canAccessDashboardPath(session, "/dashboard/ministries")) redirect(getDefaultRedirectForSession(session));
+  if (!session) redirect("/login?next=/portal/ministerios/gestao");
+  if (!canAccessDashboardPath(session, "/portal/ministerios/gestao")) redirect(getDefaultRedirectForSession(session));
 
   return (
     <DashboardLayout
       title="Ministérios"
       subtitle="Escolha um ministério para acompanhar a equipe, os subgrupos e as escalas."
-      actions={[{ label: "Ver calendário", href: "/dashboard/calendar", variant: "outline" }]}
+      actions={[{ label: "Ver calendário", href: "/portal/agenda/gestao", variant: "outline" }]}
     >
       <MinistriesCatalogClient initialData={getActivitySnapshot(await getAuthToken())} session={session} />
     </DashboardLayout>

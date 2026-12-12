@@ -1,3 +1,5 @@
+import {resolvePortalRoute, toPortalHref} from '../portal/routes';
+
 export type AppUserRole =
   | "admin"
   | "ministries_general_leader"
@@ -156,6 +158,12 @@ export function getRoleLabels(roles: AppUserRole[]) {
 }
 
 export function canAccessDashboardPath(session: AppSession | null, pathname: string) {
+  pathname=pathname.split(/[?#]/)[0];
+  if(pathname.startsWith('/portal')){
+    const route=resolvePortalRoute(pathname);
+    if(!route?.source.startsWith('/dashboard'))return false;
+    pathname=route.source;
+  }
   if(pathname==="/dashboard/transmission" || pathname.startsWith("/dashboard/transmission/")) return !!session && (session.roles.includes("admin") || !!session.canManageBroadcast);
   if((pathname==="/dashboard/ministries" || pathname.startsWith("/dashboard/ministries/")) && session?.canManageMinistries) return true;
   if (!hasDashboardAccess(session)) {
@@ -174,7 +182,15 @@ export function canAccessDashboardPath(session: AppSession | null, pathname: str
 }
 
 export function getDefaultRedirectForSession(session: AppSession) {
-  return hasAnyRole(session, ["admin"]) ? "/dashboard" : "/member";
+  void session;
+  return "/portal";
+}
+
+export function canAccessPortalPath(session: AppSession | null, pathname: string) {
+  if(!session)return false;
+  const route=resolvePortalRoute(pathname);
+  if(!route)return false;
+  return route.source.startsWith('/dashboard') ? canAccessDashboardPath(session,route.source) : hasMemberPortalAccess(session);
 }
 
 export function sanitizeRedirectPath(path: FormDataEntryValue | string | null | undefined, fallback: string) {
@@ -204,5 +220,7 @@ export function resolveRedirectPath(session: AppSession, requestedPath: FormData
     return fallback;
   }
 
-  return sanitized;
+  const canonical = toPortalHref(sanitized);
+  if(canonical.startsWith('/portal') && !canAccessPortalPath(session,canonical))return fallback;
+  return canonical;
 }

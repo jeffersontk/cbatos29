@@ -21,7 +21,7 @@ export default function EntrepreneurShowcaseClient({initialData}: {initialData: 
     event.preventDefault();
     if (selected && await manager.run("enterprise.comment",{enterpriseId:selected.id,body})) { setBody(""); setDrafts(current=>({...current,[selected.id]:""})); }
   }
-  if (!manager.data.viewer?.churchMember) return <p className="glass-panel rounded-2xl border p-5 text-sm">A vitrine é exclusiva para membros com vínculo reconhecido pela igreja. Solicite a verificação à administração. <Link className="inline-flex min-h-11 items-center text-primary underline" href="/member/perfil">Conferir meu cadastro</Link></p>;
+  if (!manager.data.viewer?.churchMember) return <p className="glass-panel rounded-2xl border p-5 text-sm">A vitrine é exclusiva para membros com vínculo reconhecido pela igreja. Solicite a verificação à administração. <Link className="inline-flex min-h-11 items-center text-primary underline" href="/portal/conta">Conferir meu cadastro</Link></p>;
   return <>
     <EntrepreneurDirectory enterprises={manager.data.enterprises} onComments={enterprise=>{if(selectedId)setDrafts(current=>({...current,[selectedId]:body}));setSelectedId(enterprise.id);setBody(drafts[enterprise.id] ?? "");manager.clearFeedback();}} />
     <Dialog open={Boolean(selected)} onOpenChange={open=>{if(!open){if(selectedId)setDrafts(current=>({...current,[selectedId]:body}));setSelectedId(undefined);}}}>

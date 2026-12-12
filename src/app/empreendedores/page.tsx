@@ -19,7 +19,7 @@ export default async function EntrepreneurPage() {
     <div className="glass-app-background min-h-screen">
       <Navigation />
       <main className="mx-auto max-w-7xl space-y-8 px-4 pb-20 pt-28">
-        <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-semibold">Empreendedores da igreja</h1>{data.viewer?.churchMember && <Button asChild variant="outline"><Link href="/empreendedores/meus-negocios">{data.viewer?.entrepreneurVerified ? "Meus negócios" : "Sou empreendedor"}</Link></Button>}</div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-semibold">Empreendedores da igreja</h1>{data.viewer?.churchMember && <Button asChild variant="outline"><Link href="/portal/negocios">{data.viewer?.entrepreneurVerified ? "Meus negócios" : "Sou empreendedor"}</Link></Button>}</div>
         <EntrepreneurShowcaseClient initialData={data} />
       </main>
       <Footer />

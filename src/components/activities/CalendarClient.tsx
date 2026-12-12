@@ -270,9 +270,9 @@ export default function CalendarClient({
                 <ul className="grid gap-3">
                   {pageItems.map((item) => {
                     const sourceHref = publicView ? (item.source==="event"?`/loja?event=${encodeURIComponent(item.sourceId)}#tickets-title`:undefined) : (()=>{
- if(item.source==="event")return data.events.find(event=>event.id===item.sourceId)?.canManage&&sourceLinks.event?.startsWith("/dashboard")?`/dashboard/events?event=${encodeURIComponent(item.sourceId)}`:`/member/eventos?event=${encodeURIComponent(item.sourceId)}`;
- if(item.source==="ebd"){const lesson=data.lessons.find(row=>row.id===item.sourceId);return lesson?(sourceLinks.ebd?.startsWith("/dashboard")?`/dashboard/ebd?class=${encodeURIComponent(lesson.classId)}&lesson=${encodeURIComponent(lesson.id)}`:`/member/ebd/${encodeURIComponent(lesson.classId)}`):"/member/ebd";}
- if(item.source==="serving"){const assignment=data.assignments.find(row=>row.id===item.sourceId);return assignment&&data.ministries.find(m=>m.id===assignment.ministryId)?.canManageSchedule?`/dashboard/ministries/${encodeURIComponent(assignment.ministryId)}?assignment=${encodeURIComponent(item.sourceId)}`:`/member/escalas?assignment=${encodeURIComponent(item.sourceId)}`;}
+ if(item.source==="event")return data.events.find(event=>event.id===item.sourceId)?.canManage&&sourceLinks.event?.includes("/gestao")?`/portal/eventos/gestao?event=${encodeURIComponent(item.sourceId)}`:`/portal/eventos?event=${encodeURIComponent(item.sourceId)}`;
+ if(item.source==="ebd"){const lesson=data.lessons.find(row=>row.id===item.sourceId);return lesson?(sourceLinks.ebd?.includes("/gestao")?`/portal/ebd/gestao?class=${encodeURIComponent(lesson.classId)}&lesson=${encodeURIComponent(lesson.id)}`:`/portal/ebd/${encodeURIComponent(lesson.classId)}`):"/portal/ebd";}
+ if(item.source==="serving"){const assignment=data.assignments.find(row=>row.id===item.sourceId);return assignment&&data.ministries.find(m=>m.id===assignment.ministryId)?.canManageSchedule?`/portal/ministerios/gestao/${encodeURIComponent(assignment.ministryId)}?assignment=${encodeURIComponent(item.sourceId)}`:`/portal/escalas?assignment=${encodeURIComponent(item.sourceId)}`;}
  return sourceLinks[item.source];})();
                     const canEditItem = showEditor && item.source === "manual" && data.manualEntries.some((entry) => entry.id === item.sourceId);
                     return (

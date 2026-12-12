@@ -7,8 +7,8 @@ import { getCommunitySnapshot } from "@/lib/server/community";
 
 export default async function CellsPage() {
   const session = await getAuthSession();
-  if (!session) redirect("/login?next=/dashboard/cells");
-  if (!canAccessDashboardPath(session, "/dashboard/cells")) redirect(getDefaultRedirectForSession(session));
+  if (!session) redirect("/login?next=/portal/celulas/gestao");
+  if (!canAccessDashboardPath(session, "/portal/celulas/gestao")) redirect(getDefaultRedirectForSession(session));
 
   return (
     <CellsManagementClient

@@ -14,11 +14,11 @@ export default async function MemberPage({
   const session = await getAuthSession();
 
   if (!session?.memberId || !hasMemberPortalAccess(session)) {
-    redirect("/login?next=/member");
+    redirect("/login?next=/portal");
   }
 
   const { google } = await searchParams;
-  if (google === "linked" || google === "failed" || google === "config") redirect(`/member/perfil?google=${google}`);
+  if (google === "linked" || google === "failed" || google === "config") redirect(`/portal/conta?google=${google}`);
   const snapshot = await getCommunitySnapshot(session, "member");
 
   const activityData = getActivitySnapshot(await getAuthToken(), "member");

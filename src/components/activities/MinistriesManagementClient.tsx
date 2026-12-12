@@ -198,7 +198,7 @@ export default function MinistriesManagementClient({
           </div>
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void refreshMinistries()}>Atualizar</Button>
-            <Button asChild size="sm" variant="outline"><Link href="/dashboard/ministries">Todos os ministérios</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link href="/portal/ministerios/gestao">Todos os ministérios</Link></Button>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">

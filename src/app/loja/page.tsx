@@ -41,7 +41,7 @@ export default async function StorefrontPage() {
       <main className="mx-auto max-w-7xl space-y-7 px-4 pb-20 pt-28">
         <section className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2"><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Loja e eventos</h1><p className="max-w-2xl text-sm text-muted-foreground">Encomende produtos, peça itens em estoque e reserve ingressos para os eventos da igreja.</p></div>
-          {session && <Button asChild size="sm" variant="outline"><Link href="/member/pedidos">Meus pedidos e ingressos</Link></Button>}
+          {session && <Button asChild size="sm" variant="outline"><Link href="/portal/pedidos">Meus pedidos e ingressos</Link></Button>}
         </section>
         <StorefrontClient initialData={initialData} initialTime={asOf}
           contact={session ? { name: session.name, email: session.email } : undefined} />

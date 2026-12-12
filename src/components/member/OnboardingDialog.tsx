@@ -36,7 +36,7 @@ export default function OnboardingDialog({onCompleted}:{onCompleted?:()=>void} =
   }, []);
 
   useEffect(() => {
-    const reopen = () => {if(data?.completed){window.location.assign("/member/participacao");return;}setOpen(true);};
+    const reopen = () => {if(data?.completed){window.location.assign("/portal/ministerios");return;}setOpen(true);};
     window.addEventListener("atos29:onboarding-open", reopen);
     return () => window.removeEventListener("atos29:onboarding-open", reopen);
   }, [data?.completed]);
@@ -60,6 +60,7 @@ export default function OnboardingDialog({onCompleted}:{onCompleted?:()=>void} =
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.data?.completed) throw new Error(result?.error || result?.message || "Não foi possível salvar suas escolhas. Tente novamente.");
+      setData(current=>current?{...current,completed:true}:current);
       setOpen(false);
       onCompleted?.();
     } catch (failure) {

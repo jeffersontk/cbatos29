@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 
 export default function PasswordRecoveryClient({ reset = false }: { reset?: boolean }) {
   const params = useSearchParams();
-  const next = sanitizeRedirectPath(params.get("next"), "/member");
+  const next = sanitizeRedirectPath(params.get("next"), "/portal");
   const destination = (path: string) => `${path}?next=${encodeURIComponent(next)}`;
   const [state, action] = useActionState(reset ? resetPasswordAction : forgotPasswordAction, { status: "idle" } as AuthFormState);
   const token = params.get("token") ?? "";

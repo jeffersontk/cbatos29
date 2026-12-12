@@ -7,7 +7,7 @@ const errors: Record<string, string> = {
   cancelled: "O acesso com Google foi cancelado. Você pode tentar novamente quando quiser.",
 };
 
-export default function GoogleAccessButton({ configured, next = "/member", error }: { configured: boolean; next?: string; error?: string | null }) {
+export default function GoogleAccessButton({ configured, next = "/portal", error }: { configured: boolean; next?: string; error?: string | null }) {
   return <div className="space-y-3">
     {configured ? <Button asChild variant="outline" className="w-full"><a href={`/auth/google?next=${encodeURIComponent(next)}`}>Continuar com Google</a></Button>
       : <><Button type="button" disabled variant="outline" className="w-full" aria-describedby="google-unavailable">Continuar com Google</Button><p id="google-unavailable" className="text-center text-xs text-muted-foreground">Acesso com Google em configuração. Use e-mail e senha para continuar.</p></>}

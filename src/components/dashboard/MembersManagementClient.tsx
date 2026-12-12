@@ -354,9 +354,9 @@ function MemberEditor({ manager, member, isAdmin, canEdit, onClose }: MemberEdit
 
           <ManagementInput label="Aniversário" name="birthday" defaultValue={member?.birthday} placeholder="Ex. 12 de abril" />
 
-          <div><p className="text-sm font-medium">Matrícula na EBD</p><p className="text-sm text-muted-foreground">{member?.ebdClass||"Nenhuma matrícula ativa"}</p>{isAdmin&&<Link className="text-sm text-primary underline" href="/dashboard/ebd">Gerenciar matrículas</Link>}</div>
+          <div><p className="text-sm font-medium">Matrícula na EBD</p><p className="text-sm text-muted-foreground">{member?.ebdClass||"Nenhuma matrícula ativa"}</p>{isAdmin&&<Link className="text-sm text-primary underline" href="/portal/ebd/gestao">Gerenciar matrículas</Link>}</div>
 
-          <div><p className="text-sm font-medium">Participação em ministérios</p><p className="text-sm text-muted-foreground">{member?.ministries.join(", ")||"Nenhum vínculo ativo"}</p>{isAdmin&&<Link className="text-sm text-primary underline" href="/dashboard/ministries">Gerenciar participantes</Link>}</div>
+          <div><p className="text-sm font-medium">Participação em ministérios</p><p className="text-sm text-muted-foreground">{member?.ministries.join(", ")||"Nenhum vínculo ativo"}</p>{isAdmin&&<Link className="text-sm text-primary underline" href="/portal/ministerios/gestao">Gerenciar participantes</Link>}</div>
 
         </fieldset>
 
@@ -651,7 +651,7 @@ export default function MembersManagementClient({ initialData, roles }: Props) {
 
       subtitle="Gerencie cadastros, acompanhe a integração e mantenha os vínculos das famílias atualizados."
 
-      actions={canSeeCells ? [{ label: "Ver células", href: "/dashboard/cells", variant: "outline" }] : undefined}
+      actions={canSeeCells ? [{ label: "Ver células", href: "/portal/celulas/gestao", variant: "outline" }] : undefined}
 
     >
 

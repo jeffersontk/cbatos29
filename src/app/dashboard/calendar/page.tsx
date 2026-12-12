@@ -9,15 +9,15 @@ import { getActivitySnapshot } from "@/lib/server/activities";
 
 export default async function CalendarPage() {
   const session = await getAuthSession();
-  if (!session) redirect("/login?next=/dashboard/calendar");
-  if (!canAccessDashboardPath(session, "/dashboard/calendar")) redirect(getDefaultRedirectForSession(session));
+  if (!session) redirect("/login?next=/portal/agenda/gestao");
+  if (!canAccessDashboardPath(session, "/portal/agenda/gestao")) redirect(getDefaultRedirectForSession(session));
 
   const range = calendarDateRange();
   const data = getActivitySnapshot(await getAuthToken(), undefined, range);
   const sourceLinks: CalendarSourceLinks = {
-    ebd: canAccessDashboardPath(session, "/dashboard/ebd") ? "/dashboard/ebd" : "/member/ebd",
-    event: canAccessDashboardPath(session, "/dashboard/events") ? "/dashboard/events" : "/member/eventos",
-    serving: "/member/escalas",
+    ebd: canAccessDashboardPath(session, "/portal/ebd/gestao") ? "/portal/ebd/gestao" : "/portal/ebd",
+    event: canAccessDashboardPath(session, "/portal/eventos/gestao") ? "/portal/eventos/gestao" : "/portal/eventos",
+    serving: "/portal/escalas",
   };
 
   return (

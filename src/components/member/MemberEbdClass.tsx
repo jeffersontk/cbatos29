@@ -26,7 +26,7 @@ export default function MemberClass({ item, manager, now, details = false }: { i
     <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="break-words font-semibold">{item.name}</h3><p className="break-words text-sm text-muted-foreground">{item.teacherName || "Professor a definir"} · {item.room}</p></div><StatusBadge label={enrolled ? "Matrícula ativa" : `${Math.max(0, item.capacity - item.enrolled)} vagas`} tone={enrolled ? "success" : "info"} /></div>
     <p className="text-sm text-muted-foreground">{item.description}</p>
     <div className="flex flex-wrap gap-2">
-    {!details && <Button asChild size="sm" variant="outline"><Link href={`/member/ebd/${encodeURIComponent(item.id)}`}>Ver detalhes</Link></Button>}
+    {!details && <Button asChild size="sm" variant="outline"><Link href={`/portal/ebd/${encodeURIComponent(item.id)}`}>Ver detalhes</Link></Button>}
     {(!enrolled || details) && <Button variant={enrolled ? "outline" : "default"} size="sm" disabled={manager.busy || item.archived || (!enrolled && item.enrolled >= item.capacity)} onClick={() => {
       if (enrolled && !window.confirm(`Cancelar sua matrícula em ${item.name}?`)) return;
       void manager.run(enrolled ? "class.unenroll" : "class.enroll", { classId: item.id });

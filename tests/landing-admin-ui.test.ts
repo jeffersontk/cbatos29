@@ -27,7 +27,7 @@ test("admin editor offers a separate preview and explicit publication with no in
   assert.match(markup,/até 10 MB/);
   assert.doesNotMatch(markup,/id="landing-watchUrl"/);
   assert.match(markup,/id="landing-broadcastGroupId"/);
-  assert.match(markup,/href="\/dashboard\/transmission"/);
+  assert.match(markup,/href="\/portal\/administracao\/transmissao"/);
 });
 
 test("login renders the configured background in the current centered form layout",()=>{

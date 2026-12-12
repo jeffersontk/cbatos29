@@ -26,13 +26,13 @@ const cell: CommunityCell = {
 
 const anotherCell = { ...cell, id: "another-cell", name: "Célula solicitada" };
 
-function renderPortal(overrides: Partial<CommunitySnapshot> = {}) {
+function renderPortal(overrides: Partial<CommunitySnapshot> = {}, view:"profile"|"cells"="profile") {
   const snapshot: CommunitySnapshot = {
     members: [member], cells: [cell, anotherCell], family: [], requests: [], expansionRequests: [],
     profileChanges: [], audit: [], ...overrides,
   };
 
-  return renderToStaticMarkup(createElement(MemberDashboardClient, { session, snapshot, view: "profile" }));
+  return renderToStaticMarkup(createElement(MemberDashboardClient, { session, snapshot, view }));
 }
 
 test("a pending cell request preserves the current connection and counts household occupancy", () => {
@@ -41,7 +41,7 @@ test("a pending cell request preserves the current connection and counts househo
       id: "pending-request", memberId: member.id, memberName: member.name, cellId: anotherCell.id,
       cellName: anotherCell.name, status: "pending", createdAt: "2026-11-23T19:00:00.000Z",
     }],
-  });
+  },"cells");
 
   assert.match(markup, /Vínculo atual[\s\S]*Célula cadastrada/);
   assert.doesNotMatch(markup, /5 de 10 pessoas/);
@@ -55,7 +55,7 @@ test("a newly registered account has immediate access to profile, family and cel
   assert.doesNotMatch(markup, /Atualizar dados|Familiares cadastrados/);
   assert.match(markup, /<button(?![^>]* disabled="")[^>]*>Salvar perfil<\/button>/);
   assert.match(markup, /<button(?![^>]* disabled="")[^>]*>Adicionar familiar<\/button>/);
-  assert.match(markup, /<button(?![^>]* disabled="")[^>]*>Solicitar vínculo<\/button>/);
+  assert.match(renderPortal({members:[{...member,cellId:null,cell:""}]},"cells"), /<button(?![^>]* disabled="")[^>]*>Solicitar vínculo<\/button>/);
   assert.doesNotMatch(markup, /Aguarde a aprovação do cadastro/);
 });
 
@@ -66,7 +66,7 @@ test("the profile starts Google account linking and shows the result", () => {
   const props = { session, snapshot, view: "profile" as const, googleConfigured:true, googleLinkResult: "linked" as const };
   const markup = renderToStaticMarkup(createElement(MemberDashboardClient, props));
 
-  assert.match(markup, /href="\/auth\/google\?mode=link&amp;next=\/member\/perfil"[^>]*>Conectar conta Google<\/a>/);
+  assert.match(markup, /href="\/auth\/google\?mode=link&amp;next=\/portal\/conta"[^>]*>Conectar conta Google<\/a>/);
   assert.match(markup, /mesmo e-mail de acesso/);
   assert.match(markup, /role="status"[^>]*>Conta Google conectada\./);
 });
@@ -86,22 +86,22 @@ test("home keeps settings in the profile page for common members and cell leader
   const snapshot: CommunitySnapshot = {members: [member], cells: [cell], family: [], requests: [], expansionRequests: [], profileChanges: [], audit: []};
   for (const roles of [["member_common"], ["cell_leader"], ["ministry_leader"]] as AppSession["roles"][]) {
     const markup = renderToStaticMarkup(createElement(MemberDashboardClient, {session: {...session, roles}, snapshot}));
-    assert.match(markup, /href="\/member\/perfil"/);
+    assert.doesNotMatch(markup, /Trocar de área|Gestão da igreja/);
     assert.doesNotMatch(markup, /Salvar perfil|Adicionar familiar|Familiares cadastrados|E-MAIL DE ACESSO|Mostrar meu aniversário/);
-    assert.match(markup, /Acompanhe suas escalas, eventos e estudos/);
+    assert.match(markup, /sua participação e os próximos encontros/);
   }
 });
 
 
 test("linked members see only their cell and open transfer choices on demand", () => {
-  const markup = renderPortal();
+  const markup = renderPortal({},"cells");
   assert.match(markup, /Célula cadastrada/);
   assert.match(markup, /Solicitar transferência/);
   assert.doesNotMatch(markup, /Buscar por bairro|Célula solicitada|Encontrar uma célula|Familiares cadastrados|Solicitações de célula pendentes/);
 });
 
 test("members without a cell retain discovery and neighborhood search", () => {
-  const markup = renderPortal({members:[{...member,cellId:null,cell:""}]});
+  const markup = renderPortal({members:[{...member,cellId:null,cell:""}]},"cells");
   assert.match(markup, /Buscar por nome, bairro ou liderança/);
   assert.match(markup, /Encontrar uma célula/);
   assert.doesNotMatch(markup, /Solicitar transferência/);
@@ -112,22 +112,26 @@ test("cell participants are restricted to the current cell and paginated with na
   const markup = renderPortal({ cellParticipants: [
     ...Array.from({length: 11}, (_, index) => ({id: "person-" + index, name: "Integrante " + index, cellId: cell.id, isLeader: index === 0})),
     {id: "outsider", name: "Pessoa de outra célula", cellId: anotherCell.id, isLeader: false},
-  ] });
+  ] },"cells");
   assert.match(markup, /Integrante 0/);
   assert.match(markup, /Integrante 9/);
   assert.doesNotMatch(markup, /Integrante 10|Pessoa de outra célula|person-0/);
   assert.match(markup, /Próxima página de Integrantes da minha célula/);
   assert.doesNotMatch(markup, /Gerenciar minhas células/);
-  assert.match(renderPortal({canManageOwnCells: true}), /href="\/dashboard\/cells"[^>]*>Gerenciar minhas células/);
+  assert.match(renderPortal({canManageOwnCells: true},"cells"), /href="\/portal\/celulas\/gestao"[^>]*>Gerenciar minhas células/);
 });
 
-test("the cells view reuses the cell widget and home exposes the three portal destinations", () => {
+test("the cells view reuses the cell widget and home does not repeat the navigation", () => {
   const snapshot: CommunitySnapshot = {members: [member], cells: [cell], family: [], requests: [], expansionRequests: [], profileChanges: [], audit: []};
   const cellsMarkup = renderToStaticMarkup(createElement(MemberDashboardClient, {session, snapshot, view: "cells"}));
   assert.match(cellsMarkup, /Minha célula/);
   assert.doesNotMatch(cellsMarkup, /Salvar perfil|Adicionar familiar|Atividades do membro/);
   const home = renderToStaticMarkup(createElement(MemberDashboardClient, {session, snapshot}));
-  assert.match(home, /href="\/member\/celulas"[^>]*>Células/);
-  assert.match(home, /href="\/member\/eventos"[^>]*>Eventos e calendário/);
-  assert.match(home, /href="\/member\/ebd"[^>]*>EBD/);
+  assert.match(home, /Olá,/);
+  assert.doesNotMatch(home, /Acessos do portal|Trocar de área|Eventos e calendário/);
+});
+
+test("profile does not duplicate cell operations from its dedicated module",()=>{
+ const html=renderPortal();
+ assert.doesNotMatch(html,/Solicitar transferência|Gerenciar minhas células|Integrantes da minha célula/);
 });

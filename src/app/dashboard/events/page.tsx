@@ -8,8 +8,8 @@ import { getCommerceSnapshot } from "@/lib/server/commerce";
 
 export default async function EventsPage() {
   const session = await getAuthSession();
-  if (!session) redirect("/login?next=/dashboard/events");
-  if (!canAccessDashboardPath(session, "/dashboard/events")) redirect(getDefaultRedirectForSession(session));
+  if (!session) redirect("/login?next=/portal/eventos/gestao");
+  if (!canAccessDashboardPath(session, "/portal/eventos/gestao")) redirect(getDefaultRedirectForSession(session));
 
   const token = await getAuthToken();
   return <EventsManagementClient initialData={getActivitySnapshot(token)} commerceData={getCommerceSnapshot(token)} />;

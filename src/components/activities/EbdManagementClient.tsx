@@ -140,7 +140,7 @@ export default function EbdManagementClient({ initialData, session }: { initialD
 
   return (
     <DashboardLayout title="Escola Bíblica Dominical" subtitle="Organize turmas, prepare aulas e acompanhe a frequência dos alunos."
-      actions={[{ label: "Abrir calendário", href: "/dashboard/calendar", variant: "outline" }]}
+      actions={[{ label: "Abrir calendário", href: "/portal/agenda/gestao", variant: "outline" }]}
     >
       <section className="kpi-grid" aria-label="Resumo da EBD">
         <KpiCard title="Turmas ativas" value={String(active.length)} helper="Turmas disponíveis no seu escopo de gestão." icon={BookOpen} />

@@ -134,7 +134,7 @@ export default function MemberCellCard({
           <h3 className="text-sm font-semibold">Integrantes da minha célula</h3>
           <PaginatedList items={participants.filter(person => person.cellId === currentCell.id)} label="Integrantes da minha célula" resetKey={currentCell.id} alwaysShow>{people => <ul className="space-y-2">{people.map(person => <li key={person.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-sm"><span>{person.name}</span>{person.isLeader && <StatusBadge label="Liderança" tone="info" />}</li>)}</ul>}</PaginatedList>
         </section>}
-        {canManageOwnCells && <Button asChild variant="outline"><Link href="/dashboard/cells">Gerenciar minhas células</Link></Button>}
+        {canManageOwnCells && <Button asChild variant="outline"><Link href="/portal/celulas/gestao">Gerenciar minhas células</Link></Button>}
         {requests.length > 0 && (
           <section className="space-y-2" aria-labelledby="cell-request-history">
             <h3 id="cell-request-history" className="text-sm font-semibold">Minhas solicitações</h3>

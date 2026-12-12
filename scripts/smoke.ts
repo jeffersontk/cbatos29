@@ -92,7 +92,7 @@ async function main() {
     assert.equal((await get("/dashboard", encodeURIComponent(JSON.stringify({ ...member, roles: ["admin"] })))).status, 307);
     assert.equal((await get("/dashboard", memberToken)).status, 307);
     checked("Sem sessão, cookie forjado e membro comum não acessam a gestão");
-    for (const path of ["/dashboard", "/dashboard/members", "/dashboard/cells", "/member", "/member/perfil"]) assert.equal((await get(path, adminToken)).status, 200, path);
+    for (const path of ["/portal", "/portal/membros", "/portal/celulas/gestao", "/portal/conta"]) assert.equal((await get(path, adminToken)).status, 200, path);
     checked("Administrador acessa gestão e portal pessoal");
     const loggedStore = await get("/loja", adminToken);
     assert.equal(loggedStore.status, 200);
@@ -100,7 +100,7 @@ async function main() {
     assert.match(loggedStoreHtml, /Minha conta/);
     assert.doesNotMatch(loggedStoreHtml.match(/<nav aria-label="Navegação principal"[\s\S]*?<\/nav>/)?.[0] ?? "", /href="\/login"/);
     assert.ok(!loggedStore.headers.get("set-cookie")?.includes("Max-Age=0"));
-    assert.equal((await get("/member", adminToken)).status, 200);
+    assert.equal((await get("/portal", adminToken)).status, 200);
     assert.equal((await get("/loja")).status, 200);
 
     assert.equal((await post(adminToken, "member.approve", { id: member.memberId }, "https://outside.test")).status, 403);
@@ -135,7 +135,7 @@ async function main() {
     checked("Alteração sensível de e-mail aguarda revisão sem trocar o login");
     const login = await submit("/login", { email: process.env.ADMIN_EMAIL!, password: process.env.ADMIN_PASSWORD!, next: "/dashboard" });
     assert.equal(login.status, 303);
-    assert.equal(login.headers.get("location"), "/dashboard");
+    assert.equal(login.headers.get("location"), "/portal");
     const sessionCookie = login.headers.get("set-cookie")!;
     assert.match(sessionCookie, /HttpOnly/i);
     const issued = sessionCookie.match(/cb_atos29_session=([^;]+)/u)![1];
@@ -155,7 +155,7 @@ async function main() {
     checked("Redefinição por formulário invalida sessões anteriores");
     const signup = await submit("/signup", { name: "Novo Formulário", email: "signup@example.test", phone: "21999993333", neighborhood: "Centro", password, passwordConfirmation: password, next: "/member" });
     assert.equal(signup.status, 303);
-    assert.equal(signup.headers.get("location"), "/member");
+    assert.equal(signup.headers.get("location"), "/portal");
     const signupCookie = signup.headers.get("set-cookie")!.match(/cb_atos29_session=([^;]+)/u)![1];
     const signupData = (await (await get("/api/community", signupCookie)).json()).data;
     assert.equal(signupData.members[0].approved, true);
@@ -164,7 +164,7 @@ async function main() {
     assert.equal(googleUnavailable.status, 303);
     assert.match(googleUnavailable.headers.get("location")!, /googleError=config/);
     checked("Cadastro libera membro na hora; Google sem credenciais retorna uma orientação segura");
-    for (const path of ["/dashboard/ebd", "/dashboard/events", "/dashboard/ministries", "/dashboard/calendar"]) assert.equal((await get(path, adminToken)).status, 200, path);
+    for (const path of ["/portal/ebd/gestao", "/portal/eventos/gestao", "/portal/ministerios/gestao", "/portal/agenda/gestao"]) assert.equal((await get(path, adminToken)).status, 200, path);
     assert.equal((await get("/api/activities")).status, 401);
     assert.equal((await get("/api/activities/public")).status, 200);
     checked("Módulos 5 a 8 renderizam; API privada exige sessão e catálogo público responde");
@@ -196,10 +196,10 @@ async function main() {
     const uploadResponse = await fetch(base + "/api/activities/materials", { method: "POST", headers: { Cookie: cookie(adminToken), Origin: base }, body: upload });
     assert.equal(uploadResponse.status, 200);
     const material = (await uploadResponse.json()).data.materials.find((row: { name: string }) => row.name === "aula.txt");
-    const detailResponse = await get(`/member/ebd/${activityClass.id}`, memberToken);
+    const detailResponse = await get(`/portal/ebd/${activityClass.id}`, memberToken);
     assert.equal(detailResponse.status, 200);
     assert.match(await detailResponse.text(), /Materiais da turma/);
-    assert.equal((await get("/member/ebd/unknown-class", memberToken)).status, 404);
+    assert.equal((await get("/portal/ebd/unknown-class", memberToken)).status, 404);
     const materialPath = "/api/activities/materials/" + material.id;
     const download = await get(materialPath, memberToken);
     assert.equal(download.status, 200);
@@ -278,7 +278,7 @@ async function main() {
     assert.equal((await get("/empreendedores")).status, 307);
     assert.equal((await get("/api/commerce")).status, 401);
     assert.equal((await get("/api/commerce/public")).status, 200);
-    assert.equal((await get("/dashboard/entrepreneurs", adminToken)).status, 200);
+    assert.equal((await get("/portal/empreendedores/gestao", adminToken)).status, 200);
     checked("Loja e recibo são públicos; vitrine e gestão exigem o acesso adequado");
 
     const storeAccountResponse = await post(adminToken, "member.save", { member: { name: "Equipe Loja HTTP", email: "store@example.test", roles: ["store_manager"], status: "Ativo" } });
@@ -286,9 +286,9 @@ async function main() {
     const storePerson = (await storeAccountResponse.json()).data.members.find((row: { email: string }) => row.email === "store@example.test");
     const storeToken = auth.createSession(storePerson.id);
     db.closeDatabase();
-    assert.equal((await get("/dashboard/store", storeToken)).status, 200);
-    assert.equal((await get("/dashboard/members", storeToken)).status, 307);
-    assert.equal((await get("/dashboard/events", storeToken)).status, 307);
+    assert.equal((await get("/portal/loja/gestao", storeToken)).status, 200);
+    assert.equal((await get("/portal/membros", storeToken)).status, 307);
+    assert.equal((await get("/portal/eventos/gestao", storeToken)).status, 307);
     assert.equal((await commerce(storeToken, "membership.verify", { id: member.memberId, churchMember: true, entrepreneurVerified: true })).status, 403);
     const productResponse = await commerce(storeToken, "product.save", { product: { name: "Camiseta HTTP", category: "Vestuário", description: "Retirada na igreja", stock: 2, priceCents: 5000 } });
     assert.equal(productResponse.status, 200);
@@ -370,7 +370,7 @@ async function main() {
     const showcaseHtml = await (await get("/empreendedores", memberToken)).text();
     assert.ok(showcaseHtml.includes("https://wa.me/5521999995555"));
     assert.ok(!showcaseHtml.includes('id="meus-negocios"'));
-    assert.equal((await get("/empreendedores/meus-negocios", memberToken)).status, 200);
+    assert.equal((await get("/portal/negocios", memberToken)).status, 200);
     const commentResponse = await commerce(replacementOtherToken,"enterprise.comment",{enterpriseId:enterprise.id,body:"Ótimo atendimento HTTP"});
     assert.equal(commentResponse.status,200);
     const comment=(await commentResponse.json()).data.enterpriseComments.find((row:{enterpriseId:string})=>row.enterpriseId===enterprise.id);
@@ -396,8 +396,8 @@ async function main() {
     const blueNetwork=(await blueNetworkResponse.json()).data.networks.find((n:{name:string})=>n.name==="Azul HTTP");
     const redNetworkResponse=await post(adminToken,"network.save",{network:{name:"Vermelha HTTP",color:"red",coordinatorIds:[coordRed.id]}});
     const redNetwork=(await redNetworkResponse.json()).data.networks.find((n:{name:string})=>n.name==="Vermelha HTTP");
-    assert.equal((await get("/dashboard/cells",generalCells.token)).status,200);
-    assert.equal((await get("/dashboard/cells",coordBlue.token)).status,200);
+    assert.equal((await get("/portal/celulas/gestao",generalCells.token)).status,200);
+    assert.equal((await get("/portal/celulas/gestao",coordBlue.token)).status,200);
     checked("Liderança geral e coordenação acessam a gestão de células; geral organiza redes");
     const pairResponse=await post(coordBlue.token,"cell.save",{cell:{name:"Casal HTTP",neighborhood:"Centro",capacity:20,networkId:blueNetwork.id,leaderId:localFirst.id,coLeaderId:localSecond.id}});
     assert.equal(pairResponse.status,200);
@@ -416,7 +416,7 @@ async function main() {
     checked("Escopo HTTP respeita a rede e o portal pessoal não herda dados da gestão");
     assert.equal((await get("/api/landing")).status,401);
     assert.equal((await get("/api/landing",memberToken)).status,403);
-    assert.equal((await get("/dashboard/landing",adminToken)).status,200);
+    assert.equal((await get("/portal/administracao/site",adminToken)).status,200);
     const landing=(await (await get("/api/landing",adminToken)).json()).data;
     const publish=(token:string,revision:number)=>fetch(base+"/api/landing",{method:"PUT",headers:{Cookie:cookie(token),Origin:base,"Content-Type":"application/json"},body:JSON.stringify({revision,settings:{...landing.settings,aboutTitle:"Apresentação publicada no teste HTTP"}})});
     assert.equal((await publish(memberToken,landing.revision)).status,403);
@@ -453,7 +453,7 @@ async function main() {
     assert.equal((await activity(adminToken,"ministry.group.member",{groupId:group.id,memberId:member.memberId,active:true})).status,200);
     const configured=(await (await get("/api/landing",adminToken)).json()).data;
     assert.equal((await fetch(base+"/api/landing",{method:"PUT",headers:{Cookie:cookie(adminToken),Origin:base,"Content-Type":"application/json"},body:JSON.stringify({revision:configured.revision,settings:{...configured.settings,broadcastGroupId:group.id}})})).status,200);
-    assert.equal((await get("/dashboard/transmission",memberToken)).status,200);
+    assert.equal((await get("/portal/administracao/transmissao",memberToken)).status,200);
     assert.equal((await get("/dashboard",memberToken)).status,307);
     assert.equal((await get("/api/landing",memberToken)).status,403);
     const broadcast=(await (await get("/api/broadcast",memberToken)).json()).data;
@@ -464,16 +464,16 @@ async function main() {
     assert.equal((await activity(adminToken,"ministry.group.member",{groupId:group.id,memberId:member.memberId,active:false})).status,200);
     assert.equal((await get("/api/broadcast",memberToken)).status,403);
     checked("Integrante do subgrupo gerencia transmissão sem acesso ao site; remoção revoga imediatamente");
-    const catalogHtml=await (await get("/dashboard/ministries",adminToken)).text();
-    assert.ok(catalogHtml.includes(`/dashboard/ministries/${media.id}`));
+    const catalogHtml=await (await get("/portal/ministerios/gestao",adminToken)).text();
+    assert.ok(catalogHtml.includes(`/portal/ministerios/gestao/${media.id}`));
     assert.ok(catalogHtml.includes("Responsável atual"));
-    assert.equal((await get(`/dashboard/ministries/${media.id}`,adminToken)).status,200);
-    assert.equal((await get("/dashboard/ministries/missing-ministry",adminToken)).status,404);
+    assert.equal((await get(`/portal/ministerios/gestao/${media.id}`,adminToken)).status,200);
+    assert.equal((await get("/portal/ministerios/gestao/missing-ministry",adminToken)).status,404);
     const groupHead=await hierarchyPerson("GroupHead","member_common");
     assert.equal((await activity(adminToken,"volunteer.save",{volunteer:{ministryId:media.id,memberId:groupHead.id,role:"Operador",active:true}})).status,200);
     assert.equal((await activity(adminToken,"ministry.group.save",{group:{id:group.id,leaderId:groupHead.id}})).status,200);
-    assert.equal((await get(`/dashboard/ministries/${media.id}`,groupHead.token)).status,200);
-    assert.equal((await get(`/dashboard/ministries/${ministry.id}`,groupHead.token)).status,404);
+    assert.equal((await get(`/portal/ministerios/gestao/${media.id}`,groupHead.token)).status,200);
+    assert.equal((await get(`/portal/ministerios/gestao/${ministry.id}`,groupHead.token)).status,404);
     checked("Cards abrem detalhes por ministério e acesso a outra equipe retorna 404");
     assert.equal((await activity(adminToken,"ministry.roles.save",{id:media.id,roles:["Câmera","Som"]})).status,200);
     assert.equal((await activity(groupHead.token,"ministry.roles.save",{id:media.id,roles:["Invasão"]})).status,403);
@@ -498,12 +498,12 @@ async function main() {
     assert.equal((await activity(memberToken,"event.comment.remove",{id:eventComment.id})).status,200);
     checked("Comentários de eventos encerrados preservam autoria e restringem remoção");
 
-    for(const path of ["/dashboard","/dashboard/members","/dashboard/events","/dashboard/calendar"]) {
+    for(const path of ["/dashboard","/portal/membros","/portal/eventos/gestao","/portal/agenda/gestao"]) {
       const denied=await get(path,localFirst.token);
       assert.equal(denied.status,307,path);
-      assert.equal(new URL(denied.headers.get("location")!,base).pathname,"/member");
+      assert.equal(new URL(denied.headers.get("location")!,base).pathname,"/portal");
     }
-    assert.equal((await get("/dashboard/cells",localFirst.token)).status,200);
+    assert.equal((await get("/portal/celulas/gestao",localFirst.token)).status,200);
     assert.equal((await activity(localFirst.token,"event.save",{event:{}})).status,403);
     checked("Líder de célula acessa somente a gestão das suas células e não cria eventos pela API");
     const newcomer=await hierarchyPerson("Onboarding","member_common");
@@ -522,8 +522,8 @@ async function main() {
     const newcomerActivities=(await (await get("/api/activities?view=member",newcomer.token)).json()).data;
     assert.equal(newcomerActivities.interests.length,2);
     assert.equal(newcomerActivities.volunteers.length,0);
-    assert.equal((await get("/member/celulas",newcomer.token)).status,200);
-    assert.equal((await get("/member/pedidos",newcomer.token)).status,200);
+    assert.equal((await get("/portal/celulas",newcomer.token)).status,200);
+    assert.equal((await get("/portal/pedidos",newcomer.token)).status,200);
     checked("Onboarding aceita vários ministérios e célula, é idempotente e não concede vínculos nem papéis");
     assert.equal((await post(adminToken,"cell.review",{id:freshPersonal.requests[0].id,approved:true})).status,200);
     const roster=(await (await get("/api/community?view=member",newcomer.token)).json()).data;
