@@ -23,7 +23,7 @@
 - [x] 1. Testes RED para mapeamento de rotas, entrada comum, abas e combinações de capacidades em `tests/portal-navigation.test.ts`. Implementar `src/lib/portal/routes.ts`, navegação e integração com sessão/proxy. Verificar testes focados.
 - [x] 2. Criar `src/components/portal/PortalShell.tsx`, módulos/abas e layout/dispatcher em `src/app/portal`. Converter frames pessoais e remover shell antigo duplicado. Testar markup e links de cada função.
 - [x] 3. Atualizar links e início contextual; testar redirecionamentos antigos, deep links e as 1.024 combinações na matriz. Atualizar testes HTTP para rotas canônicas e legadas.
-- [ ] 4. Rodar suíte, lint/build e HTTP isolado. Inspecionar 320/393/1440px. Revisar diff de autorização, documentar evidências e publicar com backup, conforme autorização de deploy persistente.
+- [x] 4. Rodar suíte, lint/build e HTTP isolado. Inspecionar 320/393/1440px. Revisar diff de autorização, documentar evidências e publicar com backup, conforme autorização de deploy persistente.
 
 ## Registro
 - Base: 6178230, branch codex/deploy-2026-12-07. 238 testes e build passaram na entrega imediatamente anterior.
@@ -34,3 +34,10 @@
 - RED/GREEN: mapeamento/entrada única inicialmente ausentes; perfil duplicava operações de célula e passou a mantê-las só no módulo.
 - Cores e Roboto preservados; consulta UI UX Pro Max trouxe princípios de foco, toque e navegação aplicáveis. Sugestões de hero/marketing foram descartadas por não atenderem a um portal autenticado.
 - Tailscale local retornou NoState durante a publicação; reconexão solicitada por tailscale up, sem alterações de ACL ou credenciais.
+
+## Conferência e publicação
+- Publicação inicial fda1749 concluída pelo atualizar-site com backup data-2026-12-11_235914.tgz; HTTPS, login/logout e páginas canônicas validados no domínio público.
+- Conferência visual no navegador: início e menu em 393×852, gestão de células em 320×740 e início em 1440×900. Em 320px, documento e conteúdo mediram 305px (15px do scrollbar), sem overflow horizontal, e apenas um main.
+- Escape fecha Mais e devolve foco ao acionador. Login abre /portal; /member?tab=family redireciona para /portal?tab=family. Onboarding foi apenas adiado na sessão; nenhum vínculo real alterado.
+- Último refinamento: remover atalho Gerenciar minhas células duplicado, mantendo a aba Gerenciar. Regressão RED/GREEN, suíte 243/243, build e lint passaram novamente.
+- Preferência permanente mobile first registrada em AGENTS.md. Google externo/e-mail e todas as combinações visuais de funções não foram reexecutados manualmente; permissões têm cobertura automatizada.

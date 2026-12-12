@@ -118,7 +118,7 @@ test("cell participants are restricted to the current cell and paginated with na
   assert.doesNotMatch(markup, /Integrante 10|Pessoa de outra célula|person-0/);
   assert.match(markup, /Próxima página de Integrantes da minha célula/);
   assert.doesNotMatch(markup, /Gerenciar minhas células/);
-  assert.match(renderPortal({canManageOwnCells: true},"cells"), /href="\/portal\/celulas\/gestao"[^>]*>Gerenciar minhas células/);
+  assert.doesNotMatch(renderPortal({canManageOwnCells: true},"cells"), /Gerenciar minhas células/);
 });
 
 test("the cells view reuses the cell widget and home does not repeat the navigation", () => {

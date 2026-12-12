@@ -144,7 +144,7 @@ export default function MemberDashboardClient({
         {activityData && <MemberPrivacyCard initialData={activityData} birthday={profile.birthday} />}
         </> : view === "cells" ? <>
           <h1 className="text-2xl font-semibold">Células</h1>
-          <MemberCellCard currentCell={currentCell} cells={cells} requests={requests} participants={community.cellParticipants} canManageOwnCells={community.canManageOwnCells} approved={profile.approved} requestedSeats={1 + linkedFamilyCount} busy={busy} sending={busySection === "cell"} feedback={feedback.cell} requestCell={(cellId) => updateCommunity("cell", { action: "cell.request", payload: { cellId } })} />
+          <MemberCellCard currentCell={currentCell} cells={cells} requests={requests} participants={community.cellParticipants} approved={profile.approved} requestedSeats={1 + linkedFamilyCount} busy={busy} sending={busySection === "cell"} feedback={feedback.cell} requestCell={(cellId) => updateCommunity("cell", { action: "cell.request", payload: { cellId } })} />
         </> : <>
           <header className="space-y-2"><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Olá, {profile.name.split(" ")[0]}</h1><p className="max-w-xl text-sm leading-relaxed text-muted-foreground">Aqui você acompanha sua participação e os próximos encontros da comunidade.</p></header>
           {activityData && <MemberOverview data={activityData} cellName={currentCell?.name} cellSchedule={currentCell?.schedule}/>}
