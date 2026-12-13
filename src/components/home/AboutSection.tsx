@@ -10,7 +10,7 @@ export default function AboutSection({settings=landingDefaults}:{settings?:Landi
   return <section id="sobre" aria-labelledby="about-title" className="scroll-mt-20 bg-transparent px-5 py-16 text-foreground sm:px-8 sm:py-24">
     <div className="mx-auto grid max-w-6xl pb-0 lg:grid-cols-12 lg:pb-10">
       <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-muted lg:col-start-3 lg:col-end-13 lg:row-start-1 lg:aspect-[16/9]">
-        <Image src={photo} alt={settings.aboutImageAlt} fill loading="lazy" sizes="(min-width: 1152px) 960px, (min-width: 1024px) 83vw, calc(100vw - 40px)" className="object-cover"/>
+        <Image src={photo} fill className="object-cover" alt={settings.aboutImageAlt} loading="lazy" sizes="(min-width: 1152px) 960px, (min-width: 1024px) 83vw, calc(100vw - 40px)"/>
       </div>
       <div className="glass-about-copy relative z-10 mx-3 -mt-10 space-y-5 lg:col-start-1 lg:col-end-7 lg:row-start-1 lg:mx-0 lg:mt-28 lg:translate-y-10 lg:self-end">
         <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">{settings.aboutLabel}</p>

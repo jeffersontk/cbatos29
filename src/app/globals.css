@@ -18,7 +18,7 @@
   box-shadow: 0 8px 32px rgba(0, 0, 0, .12);
 }
 .glass-hero-content {
-  max-width: 54rem;
+  max-width: 100%;
   padding: clamp(1.25rem, 4vw, 2.75rem);
   border: 1px solid rgba(255, 255, 255, .24);
   border-radius: 1.75rem;
@@ -41,7 +41,8 @@
 }
 .landing-glass .glass-about-copy { padding: clamp(1.5rem, 4vw, 3rem); border-radius: .5rem; }
 .landing-glass #sobre > div > div:first-child { border: 1px solid rgba(255, 255, 255, .8); box-shadow: 0 20px 60px rgba(25, 45, 80, .13); }
-.landing-glass #assistir {
+.landing-glass #assistir,
+.system-glass .history-page .history-blue {
   background-image: radial-gradient(ellipse at 90% 10%, hsl(var(--primary) / .45), transparent 65%);
 }
 .landing-glass #assistir > div {
@@ -334,4 +335,46 @@ body.system-glass::before {
 .portal-app :is([id], h1, h2) { scroll-margin-top: 6rem; }
 @media (prefers-reduced-motion: reduce) {
   .portal-app *, .portal-app *::before, .portal-app *::after { scroll-behavior: auto !important; transition-duration: 0ms !important; animation-duration: 0ms !important; }
+}
+
+/* Overscan covers bounded parallax movement without exposing image edges. */
+.parallax-image-layer {
+  --parallax-space: min(128px, 18vh);
+  top: calc(0px - var(--parallax-space));
+  bottom: calc(0px - var(--parallax-space));
+}
+@media (min-width: 768px) {
+  .parallax-image-layer { --parallax-space: min(272px, 32vh); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .parallax-image-layer { top: 0; bottom: 0; transform: none !important; }
+}
+
+/* About follows the public site's image / light / blue / light rhythm. */
+.system-glass .history-page .history-light {
+  color-scheme: light;
+  --background: 0 0% 100%; --foreground: 222 35% 15%;
+  --card: 0 0% 100%; --card-foreground: 222 35% 15%;
+  --muted: 214 25% 94%; --muted-foreground: 218 17% 36%;
+  --primary: 202 70% 23%; --primary-foreground: 0 0% 100%;
+  --border: 216 25% 82%;
+  background: #fff;
+  color: hsl(var(--foreground));
+}
+.system-glass .history-page .history-light .history-glass {
+  background: #f7f9fc;
+  border-color: hsl(var(--border));
+  box-shadow: 0 8px 28px rgba(26,47,79,.06);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.system-glass .history-page .history-blue {
+  background-color: #09090b;
+  color: #fff;
+}
+
+.history-page .history-hero-card {
+  width: 100%;
+  max-width: 42rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
 }
