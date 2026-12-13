@@ -1,6 +1,7 @@
 "use client";
 
 import Link from 'next/link';
+import BrandLogo from '@/components/BrandLogo';
 import {usePathname,useRouter} from 'next/navigation';
 import {useState} from 'react';
 import {ArrowUpRight,BookOpen,BriefcaseBusiness,CalendarDays,CheckCheck,Church,House,LayoutGrid,LogOut,MoreHorizontal,Radio,Settings2,ShoppingBag,Ticket,UserRound,Users,UsersRound} from 'lucide-react';
@@ -40,13 +41,13 @@ export default function PortalShell({session,children}:{session:AppSession;child
   return <div className="portal-app min-h-dvh bg-background text-foreground">
     <a href="#portal-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-lg focus:bg-card focus:p-3 focus:ring-2 focus:ring-primary">Pular para o conteúdo</a>
     <aside aria-label="Navegação do portal" className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-card lg:flex">
-      <Link href="/portal" className="flex min-h-20 items-center gap-3 border-b px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Church className="size-6" aria-hidden="true"/></span><span className="min-w-0"><span className="block truncate font-bold">{branding.name}</span><span className="block text-xs text-muted-foreground">Nossa comunidade</span></span></Link>
+      <Link href="/portal" className="flex min-h-20 items-center gap-3 border-b px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"><BrandLogo name={branding.name} light className="w-full max-w-48" /></Link>
       <nav className="min-h-0 flex-1 space-y-6 overflow-y-auto px-3 py-5">{groups.map(group=><div key={group.label} className="space-y-1"><p className="px-3 pb-1 text-xs font-medium text-muted-foreground">{group.label}</p>{group.items.map(item=>itemLink(item))}</div>)}</nav>
       <div className="shrink-0 space-y-1 border-t p-3">{siteLink}{logout}</div>
     </aside>
     <div className="min-w-0 lg:pl-60">
       <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b bg-card px-4 sm:px-6 lg:h-20 lg:px-8">
-        <Link href="/portal" aria-label={`${branding.name}: início`} className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"><Church className="size-6 shrink-0 text-primary" aria-hidden="true"/><span className="truncate text-sm font-bold">{branding.name}</span></Link>
+        <Link href="/portal" aria-label={`${branding.name}: início`} className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"><BrandLogo name={branding.name} light className="w-36 sm:w-44" /></Link>
         <span className="hidden text-sm font-medium text-muted-foreground lg:block">{current?.label??'Portal'}</span>
         <Link href="/portal/conta" aria-label={`Perfil de ${session.name}`} className="flex min-h-11 shrink-0 items-center gap-2 rounded-full px-1 pr-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="flex size-9 items-center justify-center rounded-full bg-primary/10 font-bold text-primary">{shortName.slice(0,1)}</span><span className="hidden max-w-36 truncate sm:inline">{shortName}</span></Link>
       </header>
