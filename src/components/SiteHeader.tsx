@@ -19,7 +19,7 @@ export default function SiteHeader({links, mobileLinks = links, groups = [], act
     <div className="container mx-auto px-4">
       <div className="flex h-16 items-center justify-between gap-4 sm:h-20">
         <Link href="/" aria-label={`${branding?.name ?? "CB Atos 29"}: início`} className="group flex min-h-11 min-w-0 shrink-0 items-center gap-3">
-          <BrandLogo name={branding?.name} light className="w-40 sm:w-48" />
+          <BrandLogo name={branding?.name} light className="w-24 sm:w-28" />
         </Link>
         <nav aria-label="Navegação principal" className="hidden items-center gap-5 xl:flex">
           {links.map(link => <Link key={link.href} href={link.href} className="inline-flex min-h-11 items-center text-sm font-medium text-white/80 transition-colors hover:text-white">{link.label}</Link>)}
