@@ -8,7 +8,7 @@ export default function LandingHero({settings}:{settings:LandingSettings}) {
   const photo=landingPhoto(settings.imagePreset,settings.imageId);
   const celebrations=settings.serviceTimes.replace(/^Cultos aos domingos:\s*/i, "").split(/\s*[·|]\s*/).join(" | ");
   return <section id="home" aria-labelledby="hero-title" className="relative isolate flex min-h-[680px] scroll-mt-20 items-center overflow-hidden bg-[#09090b] text-white sm:min-h-[760px]">
-    <Image src={photo} alt={settings.imageAlt} fill priority unoptimized={!!settings.imageId} sizes="100vw" className="object-cover object-[60%_center]"/>
+    <Image src={photo} alt={settings.imageAlt} fill priority sizes="100vw" className="object-cover object-[60%_center]"/>
     <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/20"/>
     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"/>
     <div className="relative mx-auto w-full max-w-6xl px-5 pb-12 pt-20 sm:px-8 sm:pb-16 sm:pt-24">

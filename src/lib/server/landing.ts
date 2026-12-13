@@ -140,6 +140,6 @@ export function getLandingImage(id:string,token?:string|null) {
     if(!published && !resolveSession(token)?.roles.includes("admin")) throw new CommunityError("Imagem não encontrada.",404);
     const row=one<{mime:string;bytes:Uint8Array}>("SELECT mime,bytes FROM landing_images WHERE id=?",id);
     if(!row) throw new CommunityError("Imagem não encontrada.",404);
-    return row;
+    return {...row, published};
   },"read");
 }

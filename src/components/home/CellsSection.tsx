@@ -21,7 +21,7 @@ export default function CellsSection() {
         </div>
 
         <div className="mx-auto mb-12 max-w-5xl overflow-hidden rounded-[32px] shadow-medium">
-          <Image src={cellGroupImage} alt="Reuniao de celula da igreja" className="h-72 w-full object-cover" />
+          <Image src={cellGroupImage} sizes="(min-width: 1056px) 1024px, calc(100vw - 32px)" alt="Reuniao de celula da igreja" className="h-72 w-full object-cover" />
         </div>
 
         <PublicCellsList cells={cells} />

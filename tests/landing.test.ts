@@ -73,10 +73,12 @@ test("uploads are normalized WebP drafts and only published image remains public
   assert.equal(getLandingDocument().revision,0);
   assert.throws(()=>getLandingImage(upload.imageId),{status:404});
   const draft=getLandingImage(upload.imageId,token);
+  assert.equal(draft.published,false);
   const metadata=await sharp(draft.bytes).metadata();
   assert.equal(metadata.format,"webp");assert.equal(metadata.width,4096);assert.equal(metadata.exif,undefined);
   saveLanding(token,{settings:{...landingDefaults,imageId:upload.imageId},revision:0});
   assert.equal(getLandingImage(upload.imageId).mime,"image/webp");
+  assert.equal(getLandingImage(upload.imageId).published,true);
   saveLanding(token,{settings:landingDefaults,revision:1});
   assert.throws(()=>getLandingImage(upload.imageId),{status:404});
   revokeSession(token);assert.throws(()=>getLandingImage(upload.imageId,token),{status:404});

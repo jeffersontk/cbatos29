@@ -10,7 +10,7 @@ export default function HeroSection() {
   return (
     <section className="relative flex min-h-screen items-center justify-center overflow-hidden">
       <div className="absolute inset-0">
-        <Image src={heroImage} alt="Culto de adoracao da CB Atos 29" className="h-full w-full object-cover" fill priority />
+        <Image src={heroImage} alt="Culto de adoracao da CB Atos 29" className="h-full w-full object-cover" fill sizes="100vw" priority />
         <div className="absolute inset-0 bg-gradient-to-b from-primary/85 via-primary/80 to-slate-950/90" />
       </div>
 

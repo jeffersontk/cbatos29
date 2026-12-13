@@ -33,7 +33,7 @@ test("admin editor offers a separate preview and explicit publication with no in
 test("login renders the configured background in the current centered form layout",()=>{
   const {default:AuthShell}=requireAsset("../src/components/auth/AuthShell") as typeof import("../src/components/auth/AuthShell");
   const markup=renderToStaticMarkup(AuthShell({currentSession:null,glass:true,children:createElement("p",null,"Formulário"),loginAppearance:{...landingDefaults,loginBackgroundId:"11111111-1111-4111-8111-111111111111",loginPanelId:"22222222-2222-4222-8222-222222222222",loginPanelAlt:"Foto lateral própria"}}));
-  assert.match(markup,/src="\/api\/landing\/image\/11111111-1111-4111-8111-111111111111"/);
+  assert.match(markup,/srcSet="[^" ]*url=%2Fapi%2Flanding%2Fimage%2F11111111-1111-4111-8111-111111111111/);
   assert.match(markup,/Formulário/);
 });
 

@@ -11,7 +11,7 @@ type AuthShellProps = { currentSession: AppSession | null; children: ReactNode; 
 
 export default function AuthShell({children,glass=false,loginAppearance=landingDefaults}:AuthShellProps) {
   return <div className={`${glass?"auth-glass relative isolate":"bg-muted/30"} flex min-h-dvh items-center px-4 py-5 sm:px-6 sm:py-10`}>
-    {glass&&<><Image src={landingPhoto(loginAppearance.loginBackgroundPreset,loginAppearance.loginBackgroundId)} alt="" fill priority unoptimized={!!loginAppearance.loginBackgroundId} sizes="100vw" className="-z-20 object-cover"/><div className="auth-glass-overlay absolute inset-0 -z-10" aria-hidden="true"/></>}
+    {glass&&<><Image src={landingPhoto(loginAppearance.loginBackgroundPreset,loginAppearance.loginBackgroundId)} alt="" fill priority sizes="100vw" className="-z-20 object-cover"/><div className="auth-glass-overlay absolute inset-0 -z-10" aria-hidden="true"/></>}
     <div className="mx-auto w-full max-w-6xl">
       <Link href="/" className={`mb-5 flex min-h-11 items-center gap-2 text-sm font-medium lg:hidden ${glass?"text-white":"text-primary"}`}><ArrowLeft className="size-4" aria-hidden="true"/>CB Atos 29 · Voltar ao site</Link>
       <div className="flex justify-center">
