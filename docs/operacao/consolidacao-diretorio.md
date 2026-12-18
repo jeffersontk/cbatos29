@@ -14,3 +14,13 @@ A operação administrativa `/api/admin/directory-import` exige sessão de admin
 - Ministério sem nenhuma liderança identificada fica registrado no diretório pendente, visível à administração. Não se cria conta com e-mail inventado nem se concede o vínculo antes da identificação.
 - Títulos pastorais não concedem administração da plataforma.
 - CEP com formato inválido é sinalizado, sem correção por suposição. CEP não é acrescentado à listagem pública de células.
+
+## Execução de 18/12/2026
+
+- Versão publicada: `056d46b`, migração 18.
+- Backup imediatamente anterior à consolidação: `/srv/apps/site-atos29/backups/data-2026-12-18_095422.tgz`.
+- 30 células oficiais e 62 associações de liderança. Arquivados 32 duplicados e 7 registros de funções; mantida a célula anterior ao CSV. Resultado: 31 células ativas, 39 arquivadas e 69 contas preservadas.
+- Redes: Amarela com 2 coordenadores, Vermelha com 2 e Azul com 1 informado. A liderança geral das células foi atribuída conforme confirmação do responsável; nenhum acesso de administrador foi concedido pelo título pastoral.
+- 23 ministérios registrados: 18 ativos e 5 pendentes de identificar a liderança por e-mail. 20 vínculos de liderança aplicados e 8 vínculos pendentes.
+- Dois registros do CSV trazem o mesmo CEP com 9 dígitos, correspondente a uma célula. CEP não foi corrigido por suposição.
+- Conferência de todos os vínculos em produção e simulação repetida sem novos arquivamentos. Header do desktop conferido ausente; mobile validado em 320 e 393 px sem overflow.
