@@ -378,7 +378,8 @@ body.system-glass::before {
 }
 
 /* Explicit light preference shares semantic tokens with dialogs rendered in portals. */
-html.light {
+html.light,
+.storefront-surface {
   color-scheme: light;
   --background: 210 33% 98%; --foreground: 222 35% 15%;
   --card: 0 0% 100%; --card-foreground: 222 35% 15%;
@@ -406,3 +407,7 @@ html.light .glass-app-background :is(input:not([type="checkbox"]):not([type="rad
   background: hsl(var(--background)); border-color: hsl(var(--input)); color: hsl(var(--foreground));
 }
 html.light .system-glass option { background: #fff; color: #192337; }
+
+.storefront-surface { color: hsl(var(--foreground)); }
+.storefront-surface.glass-overlay { background: hsl(var(--card)); border-color: hsl(var(--border)); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.storefront-surface :is(input,select,textarea,option) { color: hsl(var(--foreground)); background-color: hsl(var(--background)); }

@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import CalendarMonth, {calendarDateLabel} from "./CalendarMonth";
+import {itemsOnDay,monthRange,monthDays,validMonth} from "@/lib/activities/calendar-view";
 import {useQueryState} from "@/hooks/useQueryState";
 import { useEffect,useRef,useState, type FormEvent } from "react";
 import { CalendarDays, Search } from "lucide-react";
@@ -191,11 +193,27 @@ export default function CalendarClient({
   const [category,setCategory]=useQueryState("category");
   const [sourceValue,setSource]=useQueryState("source");
   const source=sourceValue as ActivityCalendarItem["source"]|"";
+  const [monthValue,setMonth]=useQueryState("month",initialRange.from.slice(0,7));
+  const month=validMonth(monthValue)?monthValue:initialRange.from.slice(0,7);
+  const [dayValue,setDay]=useQueryState("day",initialRange.from);
+  const selectedDay=monthDays(month).days.includes(dayValue)?dayValue:monthRange(month).from;
+  const [view,setView]=useQueryState("view","month");
   const [editingId, setEditingId] = useState("");
   const [editorFeedback, setEditorFeedback] = useState(false);
   const { data, busy, feedback, refresh, showError } = activity;
-  const loaded=useRef(false);
-  useEffect(()=>{if(loaded.current)return;loaded.current=true;const query=new URLSearchParams(location.search);const f=query.get("from"),t=query.get("to");const span=f&&t?(Date.parse(t)-Date.parse(f))/86400000:NaN;if(f&&t&&Number.isFinite(span)&&span>=0&&span<366&&(f!==initialRange.from||t!==initialRange.to))void refresh({from:f,to:t});},[refresh,initialRange.from,initialRange.to]);
+  const refreshRef=useRef(refresh);
+  const requestedRange=useRef("");
+  useEffect(()=>{refreshRef.current=refresh;},[refresh]);
+  useEffect(()=>{
+    if(busy)return;
+    const range=view==="list"?{from,to}:monthRange(month);
+    const days=(Date.parse(range.to)-Date.parse(range.from))/86400000;
+    if(!Number.isFinite(days)||days<0||days>=366)return;
+    const key=JSON.stringify(range);
+    if(requestedRange.current===key)return;
+    requestedRange.current=key;
+    void refreshRef.current(range);
+  },[month,view,from,to,busy]);
   const showEditor = !publicView && canEdit;
   const agenda = publicView ? data.calendar.filter((item) => item.visibility === "public") : data.calendar;
   const visibleCategories = [...new Set([...agenda.map((item) => item.category), category])]
@@ -207,6 +225,8 @@ export default function CalendarClient({
     (!searchTerm || searchable(`${item.title} ${item.details}`).includes(searchTerm)),
   ).sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
 
+  const displayItems=view==="list"?filtered:itemsOnDay(filtered,selectedDay);
+
   async function filterRange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setEditorFeedback(false);
@@ -215,17 +235,18 @@ export default function CalendarClient({
       showError("Escolha um período válido de até 366 dias.");
       return;
     }
+    setView("list");
     await refresh({ from, to });
   }
 
   return (
     <div className="space-y-6">
-      <Card className="border-border/70">
-        <CardHeader>
-          <CardTitle className="text-xl">Filtrar agenda</CardTitle>
-          <CardDescription>Horários de São Paulo</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl border bg-card p-1" aria-label="Visualização da agenda"><Button variant={view!=="list"?"secondary":"ghost"} aria-pressed={view!=="list"} onClick={()=>setView("month")}>Calendário</Button><Button variant={view==="list"?"secondary":"ghost"} aria-pressed={view==="list"} onClick={()=>{setView("list");void refresh({from,to});}}>Lista</Button></div>
+        <p className="text-sm text-muted-foreground">{filtered.length} compromisso(s) no período</p>
+      </div>
+      <details className="rounded-xl border bg-card p-4"><summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">Buscar e filtrar{search||category||source?' · filtros ativos':''}</summary>
+        <div className="space-y-4 pt-3">
           <form onSubmit={filterRange} className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
             <ActivityInput label="Data inicial" type="date" value={from} onChange={(event) => setFrom(event.target.value)} required />
             <ActivityInput label="Data final" type="date" value={to} min={from || undefined} onChange={(event) => setTo(event.target.value)} required />
@@ -246,27 +267,30 @@ export default function CalendarClient({
               </ActivitySelect>
             </ActivityField>
           </div>
-          {!editorFeedback && <ActivityFeedback busy={busy} feedback={feedback} />}
-        </CardContent>
-      </Card>
-
-      <div className={showEditor ? "grid items-start gap-6 xl:grid-cols-[1.2fr_1fr]" : "grid gap-6"}>
+          {(search||category||source)&&<Button variant="ghost" onClick={()=>{setSearch("");setCategory("");setSource("");}}>Limpar filtros</Button>}
+        </div>
+      </details>
+      {!editorFeedback && (busy||feedback?.error) && <ActivityFeedback busy={busy} feedback={feedback} />}
+      {feedback?.error&&<Button variant="outline" disabled={busy} onClick={()=>void refresh(view==="list"?{from,to}:monthRange(month))}>Tentar novamente</Button>}
+      <div className={view!=="list"?"grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,22rem)]":"grid gap-6"}>
+        {view!=="list"&&<div className="-mx-4 min-w-0 sm:mx-0"><CalendarMonth month={month} selected={selectedDay} today={initialRange.from} items={filtered} busy={busy} onSelect={setDay} onMonth={setMonth}/></div>}
+        <div className="min-w-0 space-y-6">
         <Card className="border-border/70">
           <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
             <div className="space-y-2">
-              <CardTitle className="text-xl">Agenda</CardTitle>
-              <CardDescription>{filtered.length} {filtered.length === 1 ? "compromisso" : "compromissos"}</CardDescription>
+              <CardTitle className="text-xl">{view==="list"?"Agenda do período":calendarDateLabel(selectedDay)}</CardTitle>
+              <CardDescription>{displayItems.length} {displayItems.length === 1 ? "compromisso" : "compromissos"}</CardDescription>
             </div>
             <CalendarDays aria-hidden="true" className="h-5 w-5 shrink-0 text-primary" />
           </CardHeader>
           <CardContent>
-            {filtered.length === 0 ? (
+            {displayItems.length === 0 ? (
               <div className="flex items-center gap-3 rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">
                 <Search aria-hidden="true" className="h-4 w-4 shrink-0" />
-                {agenda.length ? "Nenhum compromisso corresponde aos filtros." : "Nenhum compromisso neste período."}
+                {view!=="list"?"Nenhum encontro neste dia. Selecione outra data no calendário.":agenda.length ? "Nenhum compromisso corresponde aos filtros." : "Nenhum compromisso neste período."}
               </div>
             ) : (
-              <PaginatedList items={filtered} label="Agenda" resetKey={JSON.stringify([search, category, source, from, to])}>{(pageItems) => (
+              <PaginatedList items={displayItems} label="Agenda" resetKey={JSON.stringify([search, category, source, from, to])}>{(pageItems) => (
                 <ul className="grid gap-3">
                   {pageItems.map((item) => {
                     const sourceHref = publicView ? (item.source==="event"?`/loja?event=${encodeURIComponent(item.sourceId)}#tickets-title`:undefined) : (()=>{
@@ -295,7 +319,7 @@ export default function CalendarClient({
                             </Button>
                           )}
                           {sourceHref && (
-                            <Button asChild variant="ghost" size="sm"><Link href={sourceHref}>Abrir origem</Link></Button>
+                            <Button asChild variant="ghost" size="sm"><Link href={sourceHref}>{item.source==="event"?"Ver evento":item.source==="ebd"?"Ver turma":"Ver detalhes"}</Link></Button>
                           )}
                         </div>
                       </li>
@@ -309,6 +333,7 @@ export default function CalendarClient({
         {showEditor && (
           <ManualCalendarEditor activity={activity} selectedId={editingId} select={setEditingId} actionStarted={() => setEditorFeedback(true)} showFeedback={editorFeedback} />
         )}
+        </div>
       </div>
     </div>
   );

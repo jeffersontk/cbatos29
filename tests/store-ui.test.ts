@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import CheckoutPanel from "../src/components/commerce/CheckoutPanel";
 import OrderReceipt from "../src/components/commerce/OrderReceipt";
 import StorefrontClient from "../src/components/commerce/StorefrontClient";
+import {ProductPurchaseDetails} from "../src/components/commerce/StoreCatalog";
 import StoreManagementClient from "../src/components/commerce/StoreManagementClient";
 import type { CommerceSnapshot, StoreOrder } from "../src/lib/commerce/types";
 
@@ -39,14 +40,30 @@ const readyOrder: StoreOrder = {
   }],
 };
 
-test("the guest storefront shows available stock, preorder limits, and a public paid event", () => {
+test("the guest storefront shows product prices and a separate cart without checkout fields in the catalog", () => {
   const page = renderToStaticMarkup(createElement(StorefrontClient, { initialData: data, initialTime: Date.parse("2026-11-25T13:00:00Z") }));
   assert.match(page, /Livro de estudos/);
   assert.match(page, /R\$\s*30,50/);
-  assert.match(page, /Retirada no sábado/);
-  assert.match(page, /<input(?=[^>]*type="number")(?=[^>]*min="2")(?=[^>]*max="5")[^>]*>/);
-  assert.match(page, /Oficina da igreja/);
-  assert.match(page, /Reservar ingresso/);
+  assert.match(page, /Carrinho/);
+  assert.match(page, /Ver produto/);
+  assert.match(page, /ingressos/i);
+  assert.match(page, /Em destaque/);
+  assert.match(page, /Itens de Livros/);
+  assert.match(page, /Próximos em Em destaque/);
+  assert.doesNotMatch(page, /<select/);
+  assert.doesNotMatch(page, /type="search"/);
+  assert.doesNotMatch(page, /name="phone"/);
+  assert.doesNotMatch(page, /Atualizar catálogo/);
+});
+
+test("product details retain preorder rules and quantity limits, closing orders after their deadline", () => {
+  const props={product:data.products[0],cart:[],add:()=>{},asOf:Date.parse('2026-11-25T13:00:00Z')};
+  const details=renderToStaticMarkup(createElement(ProductPurchaseDetails,props));
+  assert.match(details,/Retirada no sábado/);
+  assert.match(details,/<input(?=[^>]*type="number")(?=[^>]*min="2")(?=[^>]*max="5")[^>]*>/);
+  const closed=renderToStaticMarkup(createElement(ProductPurchaseDetails,{...props,asOf:Date.parse('2100-01-01T13:00:00Z')}));
+  assert.match(closed,/Prazo de encomenda encerrado/);
+  assert.doesNotMatch(closed,/Adicionar encomenda/);
 });
 
 test("guest checkout requires explicit acceptance of each current preorder version", () => {

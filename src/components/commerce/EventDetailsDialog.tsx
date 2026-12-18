@@ -23,6 +23,6 @@ export function EventDetailsContent({event,action}:{event:EventDetails;action?:R
     {action && <div className="border-t pt-4">{action}</div>}
   </>;
 }
-export default function EventDetailsDialog({event,action}:{event:EventDetails;action?:ReactNode}) {
-  return <Dialog><DialogTrigger asChild><button type="button" className="absolute inset-0 z-10 rounded-2xl text-left outline-none transition-shadow hover:ring-2 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" aria-label={'Ver detalhes do evento '+event.title}><span className="sr-only">Ver detalhes do evento {event.title}</span></button></DialogTrigger><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl"><EventDetailsContent event={event} action={action}/></DialogContent></Dialog>;
+export default function EventDetailsDialog({event,action,contentClassName=""}:{event:EventDetails;action?:ReactNode;contentClassName?:string}) {
+  return <Dialog><DialogTrigger asChild><button type="button" className="absolute inset-0 z-10 rounded-2xl text-left outline-none transition-shadow hover:ring-2 hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" aria-label={'Ver detalhes do evento '+event.title}><span className="sr-only">Ver detalhes do evento {event.title}</span></button></DialogTrigger><DialogContent className={`max-h-[90dvh] overflow-y-auto sm:max-w-2xl ${contentClassName}`}><EventDetailsContent event={event} action={action}/></DialogContent></Dialog>;
 }

@@ -10,9 +10,12 @@ import { cartLineKey } from "./StoreCatalog";
 
 type Feedback = { error: boolean; message: string } | null;
 export type CheckoutContact = { name: string; email: string };
+export type CheckoutDraft = { name?: string; email?: string; phone?: string; notes?: string };
 type CheckoutConfirmation = { code: string; accessToken: string; message: string };
 
-export default function CheckoutPanel({ cart, data, contact, asOf, busy, onBusyChange, onRemove, onSuccess }: {
+export default function CheckoutPanel({ cart, data, contact, asOf, busy, onBusyChange, onRemove, onSuccess, draft, onDraftChange }: {
+  draft?: CheckoutDraft;
+  onDraftChange?: (draft:CheckoutDraft)=>void;
   cart: CartLine[];
   data: CommerceSnapshot;
   contact?: CheckoutContact;
@@ -146,7 +149,7 @@ export default function CheckoutPanel({ cart, data, contact, asOf, busy, onBusyC
       )}
       <CommerceFeedback busy={busy} feedback={feedback} />
       {lines.length > 0 && (
-        <form method="post" onSubmit={submit} className="mt-4">
+        <form method="post" onSubmit={submit} className="mt-4" onInput={event=>{if(onDraftChange){const fields=new FormData(event.currentTarget);onDraftChange({name:String(fields.get('name')??''),email:String(fields.get('email')??''),phone:String(fields.get('phone')??''),notes:String(fields.get('notes')??'')});}}}>
           <fieldset disabled={busy} className="space-y-4">
             <ul className="divide-y divide-border rounded-xl border">
               {lines.map(({ key, line, name, priceCents, label, unavailable, preorder }) => (
@@ -156,7 +159,7 @@ export default function CheckoutPanel({ cart, data, contact, asOf, busy, onBusyC
                       <p className="break-words text-sm font-semibold">{name}</p>
                       <p className="text-xs text-muted-foreground">{label} · {line.quantity} × {formatMoney(priceCents)}</p>
                     </div>
-                    <Button type="button" size="icon" variant="ghost" className="size-8 shrink-0"
+                    <Button type="button" size="icon" variant="ghost" className="size-11 shrink-0"
                       aria-label={`Remover ${name} (${label})`} onClick={() => onRemove(key)}>
                       <X aria-hidden="true" />
                     </Button>
@@ -184,11 +187,11 @@ export default function CheckoutPanel({ cart, data, contact, asOf, busy, onBusyC
               {contact && cart.some((line) => line.kind === "event") && (
                 <p className="text-sm text-muted-foreground">Os ingressos deste pedido serão emitidos para {contact.name}.</p>
               )}
-              <CommerceInput label="Nome" name="name" autoComplete="name" defaultValue={contact?.name} maxLength={250} required />
-              <CommerceInput label="E-mail" name="email" type="email" autoComplete="email" defaultValue={contact?.email} maxLength={254} required />
-              <CommerceInput label="Telefone com DDD" name="phone" type="tel" autoComplete="tel" maxLength={40} required />
+              <CommerceInput label="Nome" name="name" autoComplete="name" defaultValue={draft?.name??contact?.name} maxLength={250} required />
+              <CommerceInput label="E-mail" name="email" type="email" autoComplete="email" defaultValue={draft?.email??contact?.email} maxLength={254} required />
+              <CommerceInput label="Telefone com DDD" name="phone" type="tel" autoComplete="tel" defaultValue={draft?.phone} maxLength={40} required />
               <CommerceField label="Observações (opcional)">
-                <Textarea name="notes" maxLength={3000} rows={3} />
+                <Textarea name="notes" defaultValue={draft?.notes} maxLength={3000} rows={3} />
               </CommerceField>
             </div>
             <p className="text-sm text-muted-foreground">

@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
 import StorefrontClient from "@/components/commerce/StorefrontClient";
-import { Button } from "@/components/ui/button";
 import { getAuthSession, getAuthToken } from "@/lib/auth/server";
 import { getCommerceSnapshot, getPublicCommerceSnapshot } from "@/lib/server/commerce";
 import { CommunityError } from "@/lib/server/validation";
@@ -36,13 +34,9 @@ export default async function StorefrontPage() {
   const { initialData, session, asOf } = await loadStorefront();
 
   return (
-    <div className="glass-app-background min-h-screen">
+    <div className="storefront-surface min-h-screen bg-background text-foreground">
       <Navigation />
-      <main className="mx-auto max-w-7xl space-y-7 px-4 pb-20 pt-28">
-        <section className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-2"><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Loja e eventos</h1><p className="max-w-2xl text-sm text-muted-foreground">Encomende produtos, peça itens em estoque e reserve ingressos para os eventos da igreja.</p></div>
-          {session && <Button asChild size="sm" variant="outline"><Link href="/portal/pedidos">Meus pedidos e ingressos</Link></Button>}
-        </section>
+      <main className="mx-auto max-w-7xl px-4 pb-16 pt-20 sm:pt-24">
         <StorefrontClient initialData={initialData} initialTime={asOf}
           contact={session ? { name: session.name, email: session.email } : undefined} />
       </main>
