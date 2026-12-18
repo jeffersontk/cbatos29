@@ -4,7 +4,7 @@ import Link from 'next/link';
 import BrandLogo from '@/components/BrandLogo';
 import {usePathname,useRouter} from 'next/navigation';
 import {useState} from 'react';
-import {ArrowUpRight,BookOpen,BriefcaseBusiness,CalendarDays,CheckCheck,Church,House,LayoutGrid,LogOut,MoreHorizontal,Radio,Settings2,ShoppingBag,Ticket,UserRound,Users,UsersRound} from 'lucide-react';
+import {ArrowUpRight,BookOpen,BriefcaseBusiness,CalendarDays,CheckCheck,Church,Download,House,LayoutGrid,LogOut,MoreHorizontal,Radio,Settings2,ShoppingBag,Ticket,UserRound,Users,UsersRound} from 'lucide-react';
 import {Sheet,SheetContent,SheetTitle,SheetDescription,SheetTrigger} from '@/components/ui/sheet';
 import {useNavigationSettings} from '@/components/NavigationSettings';
 import OnboardingDialog from '@/components/member/OnboardingDialog';
@@ -36,6 +36,7 @@ export default function PortalShell({session,children}:{session:AppSession;child
     </Link>;
   }
   const logout=<form action="/logout" method="post"><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><LogOut className="size-5" aria-hidden="true"/>Sair da conta</button></form>;
+  const installLink=<Link href="/instalar" onClick={()=>setMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Download className="size-5" aria-hidden="true"/>Instalar aplicativo</Link>;
   const siteLink=<Link href="/" className="flex min-h-11 items-center justify-between rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Site da igreja<ArrowUpRight className="size-4" aria-hidden="true"/></Link>;
 
   return <div className="portal-app min-h-dvh bg-background text-foreground">
@@ -43,7 +44,7 @@ export default function PortalShell({session,children}:{session:AppSession;child
     <aside aria-label="Navegação do portal" className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-card lg:flex">
       <Link href="/portal" className="flex min-h-20 items-center gap-3 border-b px-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"><BrandLogo name={branding.name} light className="w-28 max-w-full" /></Link>
       <nav className="min-h-0 flex-1 space-y-6 overflow-y-auto px-3 py-5">{groups.map(group=><div key={group.label} className="space-y-1"><p className="px-3 pb-1 text-xs font-medium text-muted-foreground">{group.label}</p>{group.items.map(item=>itemLink(item))}</div>)}</nav>
-      <div className="shrink-0 space-y-1 border-t p-3">{siteLink}{logout}</div>
+      <div className="shrink-0 space-y-1 border-t p-3">{installLink}{siteLink}{logout}</div>
     </aside>
     <div className="min-w-0 lg:pl-60">
       <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b bg-card px-4 sm:px-6 lg:hidden">
@@ -65,7 +66,7 @@ export default function PortalShell({session,children}:{session:AppSession;child
     </nav>
     <SheetContent side="bottom" className="portal-app flex max-h-[88dvh] flex-col rounded-t-2xl px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6">
       <SheetTitle className="pr-10 text-left">Seu portal</SheetTitle><SheetDescription className="sr-only">Navegue pelos módulos e responsabilidades da sua conta.</SheetDescription>
-      <nav aria-label="Todos os módulos" className="min-h-0 space-y-5 overflow-y-auto overscroll-contain">{groups.map(group=><div key={group.label} className="space-y-1"><p className="px-3 text-xs font-medium text-muted-foreground">{group.label}</p><div className="grid grid-cols-1 sm:grid-cols-2">{group.items.map(item=>itemLink(item,true))}</div></div>)}<div className="border-t pt-2">{siteLink}{logout}</div></nav>
+      <nav aria-label="Todos os módulos" className="min-h-0 space-y-5 overflow-y-auto overscroll-contain">{groups.map(group=><div key={group.label} className="space-y-1"><p className="px-3 text-xs font-medium text-muted-foreground">{group.label}</p><div className="grid grid-cols-1 sm:grid-cols-2">{group.items.map(item=>itemLink(item,true))}</div></div>)}<div className="border-t pt-2">{installLink}{siteLink}{logout}</div></nav>
     </SheetContent></Sheet>
     <OnboardingDialog onCompleted={()=>router.refresh()}/>
   </div>;

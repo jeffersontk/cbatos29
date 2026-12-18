@@ -7,7 +7,7 @@ export function siteNavigation(session:AppSession|null, authenticated=Boolean(se
     {href:"/assistir",label:"Assistir online"}, {href:"/sobre",label:"Sobre"},
     ...(showDonation ? [{href:"/#doacao",label:"Doação"}] : []),
   ];
-  const groups = [{label:"Explorar",items:[{href:"/calendar",label:"Agenda da igreja"},{href:"/loja",label:"Loja e eventos"},{href:"/empreendedores",label:"Vitrine de negócios"}]}];
+  const groups = [{label:"Explorar",items:[{href:"/calendar",label:"Agenda da igreja"},{href:"/loja",label:"Loja e eventos"},{href:"/empreendedores",label:"Vitrine de negócios"},{href:"/instalar",label:"Instalar aplicativo"}]}];
   if (authenticated) {
     groups.push({label:"Minha conta",items:[{href:"/portal",label:"Meu portal"},{href:"/portal/conta",label:"Perfil e família"}]});
   }

@@ -87,6 +87,13 @@ async function main() {
     assert.ok(ready, "Servidor iniciou dentro do prazo: " + logs);
     for (const path of ["/", "/login", "/signup", "/auth/forgot-password", "/auth/reset-password"]) assert.equal((await get(path)).status, 200, path);
     checked("Páginas públicas e formulários disponíveis");
+    const manifestResponse=await get("/manifest.webmanifest");assert.equal(manifestResponse.status,200);
+    const webManifest=await manifestResponse.json();assert.equal(webManifest.start_url,"/portal");assert.equal(webManifest.display,"standalone");
+    for(const icon of webManifest.icons)assert.equal((await get(icon.src)).status,200,icon.src);
+    const workerResponse=await get("/sw.js");assert.equal(workerResponse.status,200);assert.match(workerResponse.headers.get("cache-control")!,/no-store/);assert.equal(workerResponse.headers.get("service-worker-allowed"),"/");assert.match(workerResponse.headers.get("content-type")!,/javascript/);
+    assert.equal((await get("/offline.html")).status,200);assert.equal((await get("/pwa/offline.js")).status,200);
+    const installPage=await get("/instalar");assert.equal(installPage.status,200);const installHtml=await installPage.text();assert.match(installHtml,/manifest.webmanifest/);assert.match(installHtml,/mobile-web-app-capable/);assert.match(installHtml,/apple-mobile-web-app-title/);assert.match(installHtml,/apple-touch-icon/);assert.match(installHtml,/Sua comunidade, na tela inicial/);
+    checked("PWA tem manifesto, ícones, instalação e worker com cabeçalhos de atualização corretos");
     for (const path of ["/api/community", "/api/platform"]) assert.equal((await get(path)).status, 401, path);
     assert.equal((await get("/dashboard")).status, 307);
     assert.equal((await get("/dashboard", encodeURIComponent(JSON.stringify({ ...member, roles: ["admin"] })))).status, 307);
