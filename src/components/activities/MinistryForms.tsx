@@ -34,6 +34,7 @@ export function MinistryDetailsForm({
   cancel: () => void;
 }) {
   const { attachForm, dirty, onChange: trackChange, onClick: trackClick, confirmDiscard } = useFormChanges();
+  const [additionalLeaderIds,setAdditionalLeaderIds]=useState(ministry?.additionalLeaderIds??[]);
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -42,6 +43,7 @@ export function MinistryDetailsForm({
       name: value(data, "name"),
       description: value(data, "description"),
       leaderId: isAdmin ? value(data, "leaderId") : ministry?.leaderId,
+      additionalLeaderIds: isAdmin ? additionalLeaderIds.filter(id=>id!==value(data,"leaderId")) : undefined,
       openRoles: ministry?.openRoles ?? [],
     });
   }
@@ -62,7 +64,8 @@ export function MinistryDetailsForm({
         <ActivityField label="Descrição">
           <Textarea name="description" defaultValue={ministry?.description} rows={3} maxLength={3000} />
         </ActivityField>
-        <FormActions busy={busy} cancel={() => { if (confirmDiscard()) cancel(); }} label="Salvar ministério" />
+        {isAdmin&&<fieldset className="space-y-2"><legend className="text-sm font-medium">Outras lideranças</legend><div className="max-h-48 overflow-y-auto rounded-lg border p-2">{leaders.map(person=><label key={person.id} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={additionalLeaderIds.includes(person.id)} onChange={e=>setAdditionalLeaderIds(ids=>e.target.checked?[...ids,person.id]:ids.filter(id=>id!==person.id))}/><span className="break-words">{person.name}</span></label>)}</div></fieldset>}
+      <FormActions busy={busy} cancel={() => { if (confirmDiscard()) cancel(); }} label="Salvar ministério" />
       </fieldset>
     </form>
   );

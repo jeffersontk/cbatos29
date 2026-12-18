@@ -15,6 +15,8 @@ export function saveCell(actor: Actor, input: Input) {
   const id = current?.id || randomUUID();
   const name = field(input.name ?? current?.name, "nome", true);
   const neighborhood = field(input.neighborhood ?? current?.neighborhood, "bairro", true);
+  const postalCode=field(input.postalCode??current?.postalCode??"","CEP").replace(/\D/g,"");
+  valid(!postalCode||/^\d{8}$/.test(postalCode),"Informe um CEP de 8 dígitos.");
   const capacity = count(input.capacity ?? current?.capacity, "a capacidade");
   const schedule = field(input.schedule ?? current?.schedule ?? "", "horário");
   const focus = field(input.focus ?? current?.focus ?? "", "foco", false, 1000);
@@ -25,7 +27,12 @@ export function saveCell(actor: Actor, input: Input) {
   const assignsLeaders=actor.admin||actor.generalCellLeader||(actor.networkCoordinator&&managesNetwork(actor,current?.networkId??networkId));
   requireAccess(assignsLeaders || (leaderId === current?.leaderId && coLeaderId===(current?.coLeaderId??null)));
   valid(!coLeaderId || (!!leaderId&&coLeaderId!==leaderId),"Selecione duas contas distintas, ou somente a liderança principal.");
-  for(const account of [leaderId,coLeaderId].filter((id):id is string=>!!id)) {
+  const extraInput=input.additionalLeaderIds??current?.additionalLeaderIds??[];
+  valid(Array.isArray(extraInput)&&extraInput.length<=20,"Selecione até 20 lideranças adicionais.");
+  const additionalLeaderIds=[...new Set(extraInput.map(value=>field(value,"liderança",true)))].filter(id=>id!==leaderId&&id!==coLeaderId);
+  requireAccess(assignsLeaders || JSON.stringify([...additionalLeaderIds].sort())===JSON.stringify([...(current?.additionalLeaderIds??[])].sort()));
+  valid(!additionalLeaderIds.length||!!leaderId,"Defina a primeira liderança.");
+  for(const account of [leaderId,coLeaderId,...additionalLeaderIds].filter((id):id is string=>!!id)) {
     const leader = findMember(account);
     valid(leader.approved && !leader.archived && (leader.roles.includes("cell_leader") || leader.roles.includes("admin")), "Selecione um líder de célula aprovado.");
   }
@@ -34,15 +41,19 @@ export function saveCell(actor: Actor, input: Input) {
   run(`INSERT INTO cells(id,name,neighborhood,capacity,schedule,focus,leaderId,coLeaderId,networkId) VALUES(?,?,?,?,?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET name=excluded.name,neighborhood=excluded.neighborhood,capacity=excluded.capacity,
     schedule=excluded.schedule,focus=excluded.focus,leaderId=excluded.leaderId,coLeaderId=excluded.coLeaderId,networkId=excluded.networkId`, id, name, neighborhood, capacity, schedule, focus, leaderId,coLeaderId,networkId);
+  run("UPDATE cells SET postalCode=? WHERE id=?",postalCode,id);
+  run("DELETE FROM cell_additional_leaders WHERE cellId=?",id);
+  for(const memberId of additionalLeaderIds)run("INSERT INTO cell_additional_leaders VALUES(?,?)",id,memberId);
   return id;
 }
 export function archiveCell(actor: Actor, id: string, archived: boolean) {
   requireAccess(managesCell(actor, id));
   const cell = findCell(id);
+  valid(archived||!one("SELECT sourceId FROM cell_merge_aliases WHERE sourceId=?",id),"Este registro foi consolidado. Edite a célula oficial.");
   valid(!archived || !cell.members, "Transfira os participantes antes de arquivar a célula.");
   if (archived) run("UPDATE cell_requests SET status='rejected' WHERE cellId=? AND status='pending'", id);
   if(!archived) {
-    const existing=[cell.leaderId,cell.coLeaderId].filter((id):id is string=>!!id);
+    const existing=[cell.leaderId,cell.coLeaderId,...(cell.additionalLeaderIds??[])].filter((id):id is string=>!!id);
     const eligible=existing.filter(account=>{
       const leader=findMember(account);
       return leader.approved&&!leader.archived&&leader.roles.some(role=>role==="admin"||role==="cell_leader");
@@ -50,6 +61,8 @@ export function archiveCell(actor: Actor, id: string, archived: boolean) {
     if(eligible.length!==existing.length) {
       requireAccess(actor.admin||actor.generalCellLeader);
       run("UPDATE cells SET leaderId=?,coLeaderId=? WHERE id=?",eligible[0]??null,eligible[1]??null,id);
+      run("DELETE FROM cell_additional_leaders WHERE cellId=?",id);
+      for(const memberId of eligible.slice(2))run("INSERT INTO cell_additional_leaders VALUES(?,?)",id,memberId);
     }
   }
   run("UPDATE cells SET archived=? WHERE id=?", Number(archived), id);

@@ -597,6 +597,13 @@ async function main() {
     const repeatedImport=await importHttp(adminToken,false);assert.equal(repeatedImport.status,200);assert.equal((await repeatedImport.json()).report.skippedCells,1);
     const importStatus=await get("/api/admin/cell-import",adminToken);assert.equal(importStatus.status,200);assert.equal((await importStatus.json()).status.pendingRegistrations,1);
     checked("Importação de células exige admin e origem válida; simulação e repetição são seguras");
+    const directoryRow={...importRows[0],officialName:"CÉLULA OFICIAL HTTP",postalCode:"23000000"};
+    const reconcileHttp=(token:string,dryRun:boolean)=>fetch(base+"/api/admin/directory-import",{method:"POST",headers:{Cookie:cookie(token),Origin:base,"Content-Type":"application/json"},body:JSON.stringify({dryRun,cells:[directoryRow],ministries:[],leaderEmails:{}})});
+    assert.equal((await reconcileHttp(memberToken,true)).status,403);
+    const directoryPreview=await reconcileHttp(adminToken,true);assert.equal(directoryPreview.status,200);assert.equal((await directoryPreview.json()).report.officialCells,1);
+    assert.equal((await reconcileHttp(adminToken,false)).status,200);
+    const directoryRepeat=await reconcileHttp(adminToken,false);assert.equal(directoryRepeat.status,200);assert.equal((await directoryRepeat.json()).report.archivedDuplicates,0);
+    checked("Consolidação usa nomes oficiais, exige admin e pode ser repetida sem criar duplicatas");
     console.log(`${checks} verificações HTTP concluídas; banco temporário independente.`);
   } catch (error) {
     console.error(logs);

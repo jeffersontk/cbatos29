@@ -7,7 +7,7 @@ import type {
   ServingAssignmentRecord,
 } from "../../activities/types";
 import { activeVolunteer, generalMinistryManager, ministryPeopleManager, ministryScheduleManager, groupScheduleManager } from "./ministry-access";
-import { one, run } from "../db";
+import { all, one, run } from "../db";
 import type { Actor } from "../records";
 import { boolean, choice, field, object, requireAccess, valid } from "../validation";
 import {
@@ -48,6 +48,11 @@ function saveMinistry(actor: Actor, input: Input) {
   eligibleMember(leaderId, ["admin", "ministry_leader"]);
   const subLeaderId = input.subLeaderId === null || input.subLeaderId === "" ? null : input.subLeaderId === undefined ? old?.subLeaderId ?? null : identifier(input.subLeaderId);
   if(subLeaderId) { const candidate=eligibleMember(subLeaderId); valid(activeVolunteer(subLeaderId,old?.id ?? "") || candidate.roles.some(r=>r==="admin"||r==="ministry_subleader"),"Selecione um voluntário ativo ou sublíder."); }
+  const extraInput=input.additionalLeaderIds??(old?all<{memberId:string}>("SELECT memberId FROM ministry_additional_leaders WHERE ministryId=?",old.id).map(r=>r.memberId):[]);
+  valid(Array.isArray(extraInput)&&extraInput.length<=20,"Selecione até 20 lideranças adicionais.");
+  const extraIds=[...new Set(extraInput.map(identifier))].filter(id=>id!==leaderId);
+  if(input.additionalLeaderIds!==undefined)requireAccess(generalMinistryManager(actor));
+  for(const id of extraIds)eligibleMember(id,["admin","ministry_leader"]);
   const roles = input.openRoles ?? JSON.parse(old?.openRoles ?? "[]");
   const normalizedRoles = roleCatalog(roles);
   const id = old?.id ?? randomUUID();
@@ -61,6 +66,8 @@ function saveMinistry(actor: Actor, input: Input) {
     JSON.stringify(normalizedRoles),
     subLeaderId,
   );
+  run("DELETE FROM ministry_additional_leaders WHERE ministryId=?",id);
+  for(const memberId of extraIds)run("INSERT INTO ministry_additional_leaders VALUES(?,?)",id,memberId);
   return id;
 }
 function saveVolunteer(actor: Actor, input: Input) {

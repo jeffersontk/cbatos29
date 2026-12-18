@@ -11,6 +11,8 @@ export interface CommunityMember extends Member {
   entrepreneurVerified?: boolean;
 }
 export interface CommunityCell {
+  additionalLeaderIds?: string[];
+  postalCode?: string;
   coLeaderId?: string | null;
   networkId?: string | null;
   networkName?: string;

@@ -48,6 +48,7 @@ const expansionStatuses = ["Em análise", "Em andamento", "Aprovado", "Encerrado
 function CellForm({ manager, cell, assignableNetworks, canAssignLeaders, canManageNetworks, onClose }: Pick<CellEditorProps, "manager" | "cell" | "assignableNetworks" | "canAssignLeaders" | "canManageNetworks" | "onClose">) {
   const [leaderId, setLeaderId] = useState(cell?.leaderId ?? "");
   const [coLeaderId, setCoLeaderId] = useState(cell?.coLeaderId ?? "");
+  const [extraLeaders,setExtraLeaders]=useState(cell?.additionalLeaderIds??[]);
   const eligibleLeaders = manager.data.cellLeaderCandidates ?? manager.data.members.filter((member) =>
     (!member.archived && member.approved && (member.roles.includes("cell_leader") || member.roles.includes("admin")))
   );
@@ -61,10 +62,12 @@ function CellForm({ manager, cell, assignableNetworks, canAssignLeaders, canMana
         id: cell?.id,
         name: textValue(fields, "name"),
         neighborhood: textValue(fields, "neighborhood"),
+        postalCode: textValue(fields,"postalCode"),
         schedule: textValue(fields, "schedule"),
         focus: textValue(fields, "focus"),
         leaderId: canAssignLeaders ? leaderId || null : undefined,
         coLeaderId: canAssignLeaders ? coLeaderId || null : undefined,
+        additionalLeaderIds: canAssignLeaders ? extraLeaders.filter(id=>id!==leaderId&&id!==coLeaderId) : undefined,
         networkId: canAssignLeaders ? textValue(fields, "networkId") || null : undefined,
         capacity: Number(fields.get("capacity")),
       },
@@ -77,6 +80,7 @@ function CellForm({ manager, cell, assignableNetworks, canAssignLeaders, canMana
       <fieldset disabled={manager.busy} className="grid gap-4 sm:grid-cols-2">
         <ManagementInput label="Nome da célula" name="name" defaultValue={cell?.name} required />
         <ManagementInput label="Bairro" name="neighborhood" defaultValue={cell?.neighborhood} required />
+        <ManagementInput label="CEP (opcional)" name="postalCode" defaultValue={cell?.postalCode} placeholder="8 dígitos" />
         <ManagementInput label="Dia e horário" name="schedule" defaultValue={cell?.schedule} placeholder="Ex. Quarta-feira, 19h30" />
         <ManagementInput label="Capacidade" name="capacity" type="number" min={1} max={100_000} step={1} defaultValue={cell?.capacity ?? 15} required />
         {canAssignLeaders && (<>
@@ -98,6 +102,7 @@ function CellForm({ manager, cell, assignableNetworks, canAssignLeaders, canMana
               {eligibleLeaders.filter((leader) => leader.id !== leaderId).map((leader) => <option key={leader.id} value={leader.id}>{leader.name}{leader.email ? ` · ${leader.email}` : ""}</option>)}
             </ManagementSelect>
           </ManagementField>
+          <fieldset className="space-y-2 sm:col-span-2"><legend className="text-sm font-medium">Outras lideranças (opcional)</legend><div className="max-h-48 overflow-y-auto rounded-lg border p-2">{eligibleLeaders.filter(person=>person.id!==leaderId&&person.id!==coLeaderId).map(person=><label key={person.id} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={extraLeaders.includes(person.id)} onChange={e=>setExtraLeaders(ids=>e.target.checked?[...ids,person.id]:ids.filter(id=>id!==person.id))}/><span className="break-words">{person.name}</span></label>)}</div></fieldset>
           <p className="text-xs text-muted-foreground sm:col-span-2">Cada liderança usa sua própria conta e precisa ter o papel de líder de célula.</p>
         </>)}
         <ManagementField label="Foco da célula" className="sm:col-span-2">
@@ -237,6 +242,7 @@ function ExpansionForm({
       request: {
         id: request?.id,
         neighborhood: textValue(fields, "neighborhood"),
+        postalCode: textValue(fields,"postalCode"),
         interestedPeople: Number(fields.get("interestedPeople")),
         potentialLeader: textValue(fields, "potentialLeader"),
         status: isAdmin ? textValue(fields, "status") : undefined,
@@ -284,7 +290,7 @@ export default function CellsManagementClient({ initialData, isAdmin, memberId }
   const assignableNetworks = (data.networks ?? []).filter((network) => canManageNetworks || (!!memberId && network.coordinatorIds.includes(memberId)));
   const managedCells = data.cells.filter((cell) => data.cellLeadership
     ? data.cellLeadership.managedCellIds.includes(cell.id)
-    : isAdmin || (memberId && (cell.leaderId === memberId || cell.coLeaderId === memberId)));
+    : isAdmin || (memberId && (cell.leaderId === memberId || cell.coLeaderId === memberId || cell.additionalLeaderIds?.includes(memberId))));
   const managedCellIds = new Set(managedCells.map((cell) => cell.id));
   const activeCells = managedCells.filter((cell) => !cell.archived);
   const visibleCells = managedCells.filter((cell) => (cellFilter === "all" || cell.archived === (cellFilter === "archived")) && (networkFilter === "all" || (networkFilter === "none" ? !cell.networkId : cell.networkId === networkFilter)));

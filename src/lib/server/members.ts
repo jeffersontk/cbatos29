@@ -29,7 +29,7 @@ function protectActivityLeadership(id: string, roles: AppUserRole[] = []) {
     valid(!one("SELECT id FROM ebd_classes WHERE teacherId=? AND archived=0", id), "Altere o professor das turmas ativas antes de remover o papel ou arquivar o cadastro.");
   }
   if (!roles.some(role => ["admin", "ministries_general_leader", "ministry_leader", "ministry_subleader"].includes(role))) {
-    valid(!one("SELECT id FROM act_ministries WHERE leaderId=? AND archived=0", id), "Altere a liderança dos ministérios ativos antes de remover o papel ou arquivar o cadastro.");
+    valid(!one("SELECT id FROM act_ministries WHERE (leaderId=? OR EXISTS(SELECT 1 FROM ministry_additional_leaders al WHERE al.ministryId=act_ministries.id AND al.memberId=?)) AND archived=0", id,id), "Altere a liderança dos ministérios ativos antes de remover o papel ou arquivar o cadastro.");
   }
 }
 function roleList(actor: Actor, input: unknown, current?: CommunityMember) {
@@ -42,7 +42,7 @@ function roleList(actor: Actor, input: unknown, current?: CommunityMember) {
   }
   if (current?.roles.includes("admin") && !roles.includes("admin")) protectLastAdmin(current.id);
   if (current && !roles.includes("cell_leader") && !roles.includes("admin")) {
-    valid(!one("SELECT id FROM cells WHERE (leaderId=? OR coLeaderId=?) AND archived=0", current.id,current.id), "Altere a liderança da célula antes de remover este papel.");
+    valid(!one("SELECT id FROM cells WHERE (leaderId=? OR coLeaderId=? OR EXISTS(SELECT 1 FROM cell_additional_leaders al WHERE al.cellId=cells.id AND al.memberId=?)) AND archived=0", current.id,current.id,current.id), "Altere a liderança da célula antes de remover este papel.");
   }
   if(current&&!roles.includes("network_coordinator")&&!roles.includes("admin"))valid(!one("SELECT 1 FROM cell_network_coordinators WHERE memberId=?",current.id),"Reatribua a coordenação de rede antes de remover este papel.");
   if (current) protectActivityLeadership(current.id, roles);
@@ -87,7 +87,7 @@ export function archiveMember(actor: Actor, id: string, archived: boolean) {
   if (archived) {
     protectActivityLeadership(id);
     if (member.roles.includes("admin")) protectLastAdmin(id);
-    valid(!one("SELECT id FROM cells WHERE (leaderId=? OR coLeaderId=?) AND archived=0", id,id), "Altere a liderança da célula antes de arquivar o cadastro.");
+    valid(!one("SELECT id FROM cells WHERE (leaderId=? OR coLeaderId=? OR EXISTS(SELECT 1 FROM cell_additional_leaders al WHERE al.cellId=cells.id AND al.memberId=?)) AND archived=0", id,id,id), "Altere a liderança da célula antes de arquivar o cadastro.");
     valid(!one("SELECT 1 FROM cell_network_coordinators WHERE memberId=?",id),"Reatribua a coordenação de rede antes de arquivar o cadastro.");
     run("UPDATE family SET linkedToCell=0 WHERE memberId=?", id);
     run("UPDATE members SET cellId=NULL WHERE id=?", id);

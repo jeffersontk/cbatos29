@@ -46,7 +46,7 @@ export default function PortalShell({session,children}:{session:AppSession;child
       <div className="shrink-0 space-y-1 border-t p-3">{siteLink}{logout}</div>
     </aside>
     <div className="min-w-0 lg:pl-60">
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b bg-card px-4 sm:px-6 lg:h-20 lg:px-8">
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b bg-card px-4 sm:px-6 lg:hidden">
         <Link href="/portal" aria-label={`${branding.name}: início`} className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"><BrandLogo name={branding.name} light className="w-[84px] sm:w-[104px]" /></Link>
         <span className="hidden text-sm font-medium text-muted-foreground lg:block">{current?.label??'Portal'}</span>
         <Link href="/portal/conta" aria-label={`Perfil de ${session.name}`} className="flex min-h-11 shrink-0 items-center gap-2 rounded-full px-1 pr-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span className="flex size-9 items-center justify-center rounded-full bg-primary/10 font-bold text-primary">{shortName.slice(0,1)}</span><span className="hidden max-w-36 truncate sm:inline">{shortName}</span></Link>

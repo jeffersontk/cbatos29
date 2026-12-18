@@ -41,7 +41,7 @@ export function activitySnapshot(actor?: Actor, view?: "member", range?: Activit
     id,
   );
   const ministryRows = all<Omit<MinistryRecord, "openRoles"> & { openRoles: string }>(
-    `SELECT m.*,l.name leaderName,coalesce(sl.name,'') subLeaderName,
+    `SELECT m.*,(SELECT group_concat(ml.name, ' e ') FROM members ml WHERE ml.id=m.leaderId OR EXISTS(SELECT 1 FROM ministry_additional_leaders al WHERE al.ministryId=m.id AND al.memberId=ml.id)) leaderName,coalesce(sl.name,'') subLeaderName,
     (SELECT count(*) FROM ministry_volunteers v WHERE v.ministryId=m.id AND v.active=1) volunteers
     FROM act_ministries m JOIN members l ON l.id=m.leaderId LEFT JOIN members sl ON sl.id=m.subLeaderId WHERE m.archived=0 OR ? OR m.leaderId=? OR
       EXISTS(SELECT 1 FROM ministry_assignments a WHERE a.ministryId=m.id AND a.memberId=?) OR
@@ -191,7 +191,10 @@ export function activitySnapshot(actor?: Actor, view?: "member", range?: Activit
     lessons,
     attendance,
     materials,
+    pendingMinistries: actor?.admin && !view ? all<{name:string;profile:string;pendingLeaders:string}>("SELECT name,profile,pendingLeaders FROM ministry_import_directory WHERE ministryId IS NULL ORDER BY name").map(r=>({name:r.name,profile:r.profile,leaderNames:JSON.parse(r.pendingLeaders)})) : [],
     ministries: ministryRows.map((m) => ({
+      additionalLeaderIds: actor ? all<{memberId:string}>("SELECT memberId FROM ministry_additional_leaders WHERE ministryId=?",m.id).map(r=>r.memberId) : [],
+      pendingLeaderNames: actor && !view && generalMinistryManager(actor) ? JSON.parse(one<{pendingLeaders:string}>("SELECT pendingLeaders FROM ministry_import_directory WHERE ministryId=?",m.id)?.pendingLeaders??"[]") : [],
       ...m,
       canManagePeople: Boolean(actor && !view && ministryPeopleManager(actor,m)),
       canManageSettings: Boolean(actor && !view && ministryPeopleManager(actor,m)),

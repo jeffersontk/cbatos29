@@ -89,6 +89,11 @@ const migrations = [
   CREATE TABLE cell_import_rows (
     fingerprint TEXT PRIMARY KEY, cellId TEXT NOT NULL REFERENCES cells(id), memberId TEXT NOT NULL REFERENCES members(id), createdAt TEXT NOT NULL
   );`,
+  `ALTER TABLE cells ADD COLUMN postalCode TEXT NOT NULL DEFAULT '';
+  CREATE TABLE cell_additional_leaders(cellId TEXT NOT NULL REFERENCES cells(id),memberId TEXT NOT NULL REFERENCES members(id),PRIMARY KEY(cellId,memberId));
+  CREATE TABLE ministry_additional_leaders(ministryId TEXT NOT NULL REFERENCES act_ministries(id),memberId TEXT NOT NULL REFERENCES members(id),PRIMARY KEY(ministryId,memberId));
+  CREATE TABLE cell_merge_aliases(sourceId TEXT PRIMARY KEY REFERENCES cells(id),targetId TEXT REFERENCES cells(id));
+  CREATE TABLE ministry_import_directory(nameKey TEXT PRIMARY KEY,name TEXT NOT NULL,profile TEXT NOT NULL,ministryId TEXT REFERENCES act_ministries(id),pendingLeaders TEXT NOT NULL DEFAULT '[]');`,
 ];
 
 let connection: DatabaseSync | undefined;

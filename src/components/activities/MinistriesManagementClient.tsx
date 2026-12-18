@@ -211,7 +211,7 @@ export default function MinistriesManagementClient({
                     <h4 className="font-semibold">{selected.name}</h4>
                     {selected.archived && <StatusBadge label="Arquivado" />}
                   </div>
-                  <p className="break-words text-sm text-muted-foreground">Responsável · {selected.leaderName}</p>
+                  <p className="break-words text-sm text-muted-foreground">Responsável · {selected.leaderName}</p>{!!selected.pendingLeaderNames?.length&&<p className="break-words text-sm text-muted-foreground">Aguardando e-mail para vincular: {selected.pendingLeaderNames.join(" · ")}</p>}
                 </div>
                 <div aria-label="Ações do ministério" className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
                   {(canSettings || (canAdminister && selected.archived)) && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setEditor({ type: "ministry", ministry: selected })}>Editar ministério</Button>}

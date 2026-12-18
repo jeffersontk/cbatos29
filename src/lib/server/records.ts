@@ -40,9 +40,9 @@ export function managesNetwork(actor:Actor,id:string|null) {
 }
 export function managedCellIds(actor:Actor):string[] {
   return all<{id:string}>(`SELECT c.id FROM cells c WHERE ? OR
-    (? AND (c.leaderId=? OR c.coLeaderId=?)) OR
+    (? AND (c.leaderId=? OR c.coLeaderId=? OR EXISTS(SELECT 1 FROM cell_additional_leaders al WHERE al.cellId=c.id AND al.memberId=?))) OR
     (? AND EXISTS(SELECT 1 FROM cell_network_coordinators n WHERE n.networkId=c.networkId AND n.memberId=?))`,
-    Number(actor.admin||actor.generalCellLeader),Number(actor.member.roles.includes("cell_leader")&&actor.member.approved),actor.id,actor.id,Number(actor.networkCoordinator),actor.id).map(c=>c.id);
+    Number(actor.admin||actor.generalCellLeader),Number(actor.member.roles.includes("cell_leader")&&actor.member.approved),actor.id,actor.id,actor.id,Number(actor.networkCoordinator),actor.id).map(c=>c.id);
 }
 export function canManageMember(actor: Actor, member: CommunityMember) {
   if (actor.admin) return true;
@@ -50,14 +50,15 @@ export function canManageMember(actor: Actor, member: CommunityMember) {
   return actor.memberManager || managesCell(actor, member.cellId);
 }
 
-const cellQuery = `SELECT c.id,c.name,c.neighborhood,c.leaderId,c.coLeaderId,c.networkId,coalesce(n.name,'') networkName,
-  trim(coalesce(l.name,'') || CASE WHEN p.name IS NOT NULL THEN ' e ' || p.name ELSE '' END) leaders,c.schedule,c.focus,c.capacity,c.archived,
+const cellQuery = `SELECT c.id,c.name,c.neighborhood,c.postalCode,c.leaderId,c.coLeaderId,c.networkId,coalesce(n.name,'') networkName,
+  coalesce((SELECT group_concat(lm.name, ' e ') FROM members lm WHERE lm.id=c.leaderId OR lm.id=c.coLeaderId OR EXISTS(SELECT 1 FROM cell_additional_leaders al WHERE al.cellId=c.id AND al.memberId=lm.id)), '') leaders,
+  (SELECT json_group_array(memberId) FROM cell_additional_leaders WHERE cellId=c.id) additionalLeaderIds,c.schedule,c.focus,c.capacity,c.archived,
   (SELECT count(*) FROM members m WHERE m.archived=0 AND m.cellId=c.id) members,
   (SELECT count(*) FROM family f JOIN members m ON m.id=f.memberId WHERE m.archived=0 AND m.cellId=c.id AND f.linkedToCell=1) familyCount
   FROM cells c LEFT JOIN members l ON l.id=c.leaderId LEFT JOIN members p ON p.id=c.coLeaderId LEFT JOIN cell_networks n ON n.id=c.networkId`;
 function cells(where: string, ...params: string[]) {
   return all<Omit<CommunityCell, "vacancies" | "archived"> & { archived: number }>(cellQuery + " WHERE " + where + " ORDER BY c.name COLLATE NOCASE", ...params).map(row => ({
-    ...row, archived: Boolean(row.archived), vacancies: row.capacity - row.members - row.familyCount,
+    ...row, additionalLeaderIds: JSON.parse(String(row.additionalLeaderIds)), archived: Boolean(row.archived), vacancies: row.capacity - row.members - row.familyCount,
   }));
 }
 export function findCell(id: string) {
@@ -66,7 +67,7 @@ export function findCell(id: string) {
   return cell;
 }
 export function getPublicCells() {
-  return cells("c.archived=0");
+  return cells("c.archived=0").map(cell=>({...cell,postalCode:undefined}));
 }
 export function snapshot(actor: Actor, view?: "member"): CommunitySnapshot {
   const { id } = actor;
@@ -76,7 +77,7 @@ export function snapshot(actor: Actor, view?: "member"): CommunitySnapshot {
   )));
   const cellParticipants = actor.member.approved && actor.member.cellId
     ? all<{id:string;name:string;cellId:string;isLeader:number}>(`SELECT m.id,m.name,m.cellId,
-        CASE WHEN m.id=c.leaderId OR m.id=c.coLeaderId THEN 1 ELSE 0 END isLeader
+        CASE WHEN m.id=c.leaderId OR m.id=c.coLeaderId OR EXISTS(SELECT 1 FROM cell_additional_leaders al WHERE al.cellId=c.id AND al.memberId=m.id) THEN 1 ELSE 0 END isLeader
         FROM members m JOIN cells c ON c.id=m.cellId
         WHERE c.id=? AND c.archived=0 AND m.archived=0 ORDER BY m.name COLLATE NOCASE`, actor.member.cellId)
       .map(row => ({...row,isLeader:Boolean(row.isLeader)}))
@@ -88,8 +89,8 @@ export function snapshot(actor: Actor, view?: "member"): CommunitySnapshot {
   const scope = JSON.stringify(managed);
   const scoped = !memberManager;
   const memberCondition = memberManager ? "1" : cellLeader
-    ? "(m.id=? OR m.cellId IN (SELECT value FROM json_each(?)) OR m.id IN (SELECT leaderId FROM cells WHERE id IN (SELECT value FROM json_each(?))) OR m.id IN (SELECT coLeaderId FROM cells WHERE id IN (SELECT value FROM json_each(?))))" : "m.id=?";
-  const memberParams = scoped ? (cellLeader ? [id, scope,scope,scope] : [id]) : [];
+    ? "(m.id=? OR m.cellId IN (SELECT value FROM json_each(?)) OR m.id IN (SELECT leaderId FROM cells WHERE id IN (SELECT value FROM json_each(?))) OR m.id IN (SELECT coLeaderId FROM cells WHERE id IN (SELECT value FROM json_each(?))) OR m.id IN (SELECT memberId FROM cell_additional_leaders WHERE cellId IN (SELECT value FROM json_each(?))))" : "m.id=?";
+  const memberParams = scoped ? (cellLeader ? [id, scope,scope,scope,scope] : [id]) : [];
   const members = all<MemberRecord>(memberQuery + " WHERE " + memberCondition + " ORDER BY m.name COLLATE NOCASE", ...memberParams).map(memberFrom);
   const cellScope = !admin && cellLeader;
   const available = cells(admin ? "1" : cellScope ? "c.id IN (SELECT value FROM json_each(?))" : "c.archived=0", ...(cellScope ? [scope] : []));
@@ -112,7 +113,7 @@ export function snapshot(actor: Actor, view?: "member"): CommunitySnapshot {
       AND EXISTS(SELECT 1 FROM json_each(m.roles) WHERE value IN ('cell_leader','admin'))
       AND (? OR m.cellId IS NULL OR m.cellId IN (SELECT value FROM json_each(?))) ORDER BY m.name`,Number(actor.admin||actor.generalCellLeader),scope):[],
     cellLeadership:{managedCellIds:managed,canCreateCells:!view&&(actor.admin||actor.generalCellLeader||(actor.networkCoordinator&&networks.some(n=>n.coordinatorIds.includes(id)))),canAssignLeaders:!view&&(actor.admin||actor.generalCellLeader||actor.networkCoordinator),canManageNetworks:!view&&(actor.admin||actor.generalCellLeader)},
-    members, cells: available, family,
+    members, cells: available.map(cell=>({...cell,postalCode:admin||cellLeader||cell.id===actor.member.cellId?cell.postalCode:undefined})), family,
     familyLinks: all(`SELECT f.id,f.memberId,m.name memberName,f.relativeId,r.name relativeName,f.relationship,f.status,f.createdAt,f.respondedAt
       FROM family_links f JOIN members m ON m.id=f.memberId JOIN members r ON r.id=f.relativeId
       WHERE m.archived=0 AND r.archived=0 AND (f.memberId IN (SELECT value FROM json_each(?)) OR f.relativeId IN (SELECT value FROM json_each(?))) ORDER BY f.createdAt DESC`, JSON.stringify(members.filter(m=>!m.archived).map(m=>m.id)),JSON.stringify(members.filter(m=>!m.archived).map(m=>m.id))),

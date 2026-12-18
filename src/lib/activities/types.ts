@@ -20,6 +20,8 @@ export interface EbdMaterial {
   id: string; classId: string; name: string; mime: string; bytes: number; createdAt: string;
 }
 export interface MinistryRecord {
+  additionalLeaderIds?: string[];
+  pendingLeaderNames?: string[];
   id: string; name: string; description: string; leaderId: string; leaderName: string;
   subLeaderId?: string | null; subLeaderName?: string;
   canManagePeople?: boolean; canManageSchedule?: boolean; canManageSettings?: boolean;
@@ -82,6 +84,7 @@ export interface ActivitySnapshot {
   events: EventRecord[]; registrations: EventRegistrationRecord[];
   manualEntries: ManualCalendarEntry[]; calendar: ActivityCalendarItem[];
   birthdayVisible: boolean;
+  pendingMinistries?: Array<{name:string;profile:string;leaderNames:string[]}>;
 }
 export type ActivityAction =
   | "class.save" | "class.archive" | "class.enroll" | "class.unenroll"
