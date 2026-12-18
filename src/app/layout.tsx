@@ -1,3 +1,4 @@
+import ThemeProvider from "@/components/theme/ThemeProvider";
 import NavigationSettingsProvider from "@/components/NavigationSettings";
 import {getLandingDocument} from "@/lib/server/landing";
 import PwaProvider from "@/components/pwa/PwaProvider";
@@ -25,8 +26,8 @@ export default function RootLayout({
 }>) {
   const {settings}=getLandingDocument();
   return (
-    <html lang="pt-BR">
-      <body className="system-glass font-sans antialiased"><NavigationSettingsProvider settings={{branding:{name:settings.siteName,subtitle:settings.siteSubtitle},showDonation:settings.donationEnabled,address:settings.address,serviceTimes:settings.serviceTimes,footerText:settings.footerText}}><PwaProvider>{children}</PwaProvider></NavigationSettingsProvider></body>
+    <html lang="pt-BR" suppressHydrationWarning>
+      <body className="system-glass font-sans antialiased"><ThemeProvider><NavigationSettingsProvider settings={{branding:{name:settings.siteName,subtitle:settings.siteSubtitle},showDonation:settings.donationEnabled,address:settings.address,serviceTimes:settings.serviceTimes,footerText:settings.footerText}}><PwaProvider>{children}</PwaProvider></NavigationSettingsProvider></ThemeProvider></body>
     </html>
   );
 }

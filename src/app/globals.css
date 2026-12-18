@@ -252,7 +252,7 @@
 
 
 /* Shared abstract canvas for the dark glass theme. */
-:root {
+.dark {
   color-scheme: dark;
   --background: 222 42% 9%; --foreground: 215 35% 96%;
   --card: 220 35% 14%; --card-foreground: 215 35% 96%;
@@ -323,8 +323,6 @@ body.system-glass::before {
 }
 /* Portal: solid surfaces and one mobile-first application shell. */
 .portal-app {
-  --background: 222 42% 9%;
-  --card: 220 35% 14%;
   --border: 215 23% 28%;
   background-image: none;
 }
@@ -378,3 +376,33 @@ body.system-glass::before {
   max-width: 42rem;
   padding: clamp(1.25rem, 3vw, 2rem);
 }
+
+/* Explicit light preference shares semantic tokens with dialogs rendered in portals. */
+html.light {
+  color-scheme: light;
+  --background: 210 33% 98%; --foreground: 222 35% 15%;
+  --card: 0 0% 100%; --card-foreground: 222 35% 15%;
+  --popover: 0 0% 100%; --popover-foreground: 222 35% 15%;
+  --primary: 218 80% 34%; --primary-foreground: 0 0% 100%;
+  --primary-light: 214 88% 95%;
+  --secondary: 214 32% 91%; --secondary-foreground: 222 35% 15%;
+  --muted: 214 25% 94%; --muted-foreground: 218 17% 36%;
+  --accent: 214 40% 91%; --accent-foreground: 222 35% 15%;
+  --destructive: 0 74% 40%; --destructive-foreground: 0 0% 100%;
+  --border: 216 25% 80%; --input: 216 25% 74%; --ring: 218 80% 34%;
+}
+html.light body.system-glass { background: #f7f9fc; }
+html.light body.system-glass::before { background: radial-gradient(ellipse at 5% 10%, #e5edf9, transparent 65%), #f7f9fc; }
+html.light .portal-app { --border: 216 25% 80%; }
+html.light .portal-brand { filter: none; }
+html.light .glass-panel,
+html.light .glass-overlay,
+html.light .system-glass .history-glass {
+  background: hsl(var(--card)); border-color: hsl(var(--border));
+  box-shadow: 0 8px 28px rgba(26,47,79,.06);
+}
+html.light .glass-field,
+html.light .glass-app-background :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+  background: hsl(var(--background)); border-color: hsl(var(--input)); color: hsl(var(--foreground));
+}
+html.light .system-glass option { background: #fff; color: #192337; }
