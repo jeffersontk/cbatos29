@@ -587,6 +587,16 @@ async function main() {
     assert.equal((await post(familyRelative.token,'family.link.remove',{id:familyLink.id})).status,200);
     assert.equal((await get('/portal/conta',familyRelative.token)).status,200);
     checked('Familiares sem telefone e vínculo com cadastro existente exigem consentimento sem expor dados privados');
+    const importRows=[{name:"Líder importado HTTP",email:"imported-http@example.test",phone:"",day:"TERÇA-FEIRA",time:"20:30",neighborhood:"Centro"}];
+    const importHttp=(token:string,dryRun:boolean,origin=base)=>fetch(base+"/api/admin/cell-import",{method:"POST",headers:{Cookie:cookie(token),Origin:origin,"Content-Type":"application/json"},body:JSON.stringify({rows:importRows,dryRun})});
+    assert.equal((await get("/api/admin/cell-import")).status,401);
+    assert.equal((await importHttp(memberToken,true)).status,403);
+    assert.equal((await importHttp(adminToken,true,"https://untrusted.test")).status,403);
+    const dryImport=await importHttp(adminToken,true);assert.equal(dryImport.status,200);assert.equal((await dryImport.json()).report.newCells,1);
+    const appliedImport=await importHttp(adminToken,false);assert.equal(appliedImport.status,200);assert.equal((await appliedImport.json()).report.newLeaders,1);
+    const repeatedImport=await importHttp(adminToken,false);assert.equal(repeatedImport.status,200);assert.equal((await repeatedImport.json()).report.skippedCells,1);
+    const importStatus=await get("/api/admin/cell-import",adminToken);assert.equal(importStatus.status,200);assert.equal((await importStatus.json()).status.pendingRegistrations,1);
+    checked("Importação de células exige admin e origem válida; simulação e repetição são seguras");
     console.log(`${checks} verificações HTTP concluídas; banco temporário independente.`);
   } catch (error) {
     console.error(logs);

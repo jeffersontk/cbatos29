@@ -83,6 +83,12 @@ const migrations = [
     requestedBy TEXT NOT NULL REFERENCES members(id),createdAt TEXT NOT NULL,respondedAt TEXT,CHECK(memberId<>relativeId)
   ); CREATE UNIQUE INDEX family_links_active_pair ON family_links(min(memberId,relativeId),max(memberId,relativeId)) WHERE status IN ('pending','accepted');
   CREATE INDEX family_links_recipient ON family_links(relativeId);`,
+  `CREATE TABLE member_preregistrations (
+    memberId TEXT PRIMARY KEY REFERENCES members(id), createdAt TEXT NOT NULL, completedAt TEXT
+  );
+  CREATE TABLE cell_import_rows (
+    fingerprint TEXT PRIMARY KEY, cellId TEXT NOT NULL REFERENCES cells(id), memberId TEXT NOT NULL REFERENCES members(id), createdAt TEXT NOT NULL
+  );`,
 ];
 
 let connection: DatabaseSync | undefined;

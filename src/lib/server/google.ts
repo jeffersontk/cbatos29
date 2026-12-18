@@ -115,10 +115,18 @@ export function finishGoogle(attempt: GoogleAttempt, identity: GoogleIdentity, t
       id = local.memberId;
       if (!existing) action = "google.link";
     } else if (!id) {
-      if (one("SELECT id FROM members WHERE email=?", identity.email)) throw new GoogleError("link");
-      id = randomUUID();
-      run("INSERT INTO members(id,email,name,source,approved) VALUES(?,?,?,'signup',1)", id, identity.email, identity.name);
-      action = "google.register";
+      const registered=one<{id:string}>("SELECT id FROM members WHERE email=?", identity.email);
+      if(registered) {
+        // Only explicitly pre-registered, unclaimed accounts may be claimed by
+        // the verified Google email. Ordinary accounts retain explicit linking.
+        const claimable=one("SELECT m.id FROM members m JOIN member_preregistrations p ON p.memberId=m.id WHERE m.id=? AND p.completedAt IS NULL AND m.source='imported' AND m.passwordHash IS NULL AND m.approved=1 AND m.archived=0 AND NOT EXISTS(SELECT 1 FROM oauth_accounts o WHERE o.memberId=m.id)",registered.id);
+        if(!claimable)throw new GoogleError("link");
+        id=registered.id; action="google.preregistration.claim";
+      } else {
+        id = randomUUID();
+        run("INSERT INTO members(id,email,name,source,approved) VALUES(?,?,?,'signup',1)", id, identity.email, identity.name);
+        action = "google.register";
+      }
     }
     const session = id ? activeMemberSession(id) : null;
     if (!session || !id) throw new GoogleError("failed");

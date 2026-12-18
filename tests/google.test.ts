@@ -123,3 +123,14 @@ test("server exchanges the authorization code with PKCE and verifies the signed 
   const identity = await exchangeGoogleCode("integration-test-code", record);
   assert.equal(finishGoogle(record, identity).email, person.email);
 });
+
+test("verified Google email claims only explicitly pre-registered unclaimed imported accounts",()=>{
+ run("INSERT INTO members(id,name,email,source,roles,approved) VALUES('pre','Líder',?,'imported','[\"member_common\",\"cell_leader\"]',1)",person.email);
+ assert.throws(()=>finishGoogle(attempt(),person));
+ run("INSERT INTO member_preregistrations(memberId,createdAt) VALUES('pre','2026-12-18')");
+ const account=finishGoogle(attempt(),person);
+ assert.equal(account.memberId,"pre");assert.deepEqual(account.roles,["member_common","cell_leader"]);
+ assert.equal(one<{n:number}>("SELECT count(*) n FROM members")!.n,1);
+ assert.throws(()=>finishGoogle(attempt(),{...person,subject:"different-google-account"}));
+ assert.equal(finishGoogle(attempt(),person).memberId,"pre");
+});

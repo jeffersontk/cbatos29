@@ -13,6 +13,7 @@ export default function OnboardingDialog({onCompleted}:{onCompleted?:()=>void} =
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [step, setStep] = useState(0);
+  const [profile, setProfile] = useState({name:"",phone:"",neighborhood:""});
   const [ministrySearch, setMinistrySearch] = useState("");
   const [cellSearch, setCellSearch] = useState("");
   const stepHeading = useRef<HTMLHeadingElement>(null);
@@ -28,9 +29,10 @@ export default function OnboardingDialog({onCompleted}:{onCompleted?:()=>void} =
       let draft:{ministryIds?:string[];cellId?:string}={};let deferred=false;
       try {const saved=JSON.parse(sessionStorage.getItem(`atos29:onboarding-draft:${next.memberId}`)||"{}");if(saved&&typeof saved==="object")draft=saved;deferred=sessionStorage.getItem(`atos29:onboarding-deferred:${next.memberId}`)==="1";}catch{}
       setData(next);
+      if(next.registration){setProfile({name:next.registration.name,phone:next.registration.phone,neighborhood:next.registration.neighborhood});setStep(-1);}
       setMinistryIds(Array.isArray(draft.ministryIds)?draft.ministryIds.filter(id=>next.ministries.some(item=>item.id===id)):next.selectedMinistryIds);
       setCellId(next.pendingCellId??next.currentCellId??(next.cells.some(cell=>cell.id===draft.cellId)?draft.cellId!:""));
-      setOpen(!next.completed&&!deferred);
+      setOpen(!next.completed&&(!deferred||!!next.registration));
     }).catch(() => {});
     return () => { active = false; };
   }, []);
@@ -44,7 +46,7 @@ export default function OnboardingDialog({onCompleted}:{onCompleted?:()=>void} =
     if (data?.memberId) try { sessionStorage.setItem(`atos29:onboarding-draft:${data.memberId}`, JSON.stringify({ ministryIds, cellId })); } catch { /* Storage is optional. */ }
   }, [data, ministryIds, cellId]);
   function dismiss() {
-    if (saving) return;
+    if (saving || data?.registration) return;
     if (data?.memberId) try { sessionStorage.setItem(`atos29:onboarding-deferred:${data.memberId}`, "1"); } catch { /* Storage is optional. */ }
     setOpen(false);
   }
@@ -56,11 +58,11 @@ export default function OnboardingDialog({onCompleted}:{onCompleted?:()=>void} =
     try {
       const response = await fetch("/api/onboarding", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ministryIds, cellId: cellId || null }),
+        body: JSON.stringify({ ministryIds, cellId: cellId || null, ...(data?.registration?{profile}:{}) }),
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.data?.completed) throw new Error(result?.error || result?.message || "Não foi possível salvar suas escolhas. Tente novamente.");
-      setData(current=>current?{...current,completed:true}:current);
+      setData(current=>current?{...current,registration:undefined,completed:true}:current);
       setOpen(false);
       onCompleted?.();
     } catch (failure) {
@@ -70,14 +72,20 @@ export default function OnboardingDialog({onCompleted}:{onCompleted?:()=>void} =
 
   return <Dialog open={open} onOpenChange={next => { if (!saving) { if(next)setOpen(true); else dismiss(); } }}>
     <DialogContent className="flex max-h-[90dvh] flex-col overflow-hidden sm:max-w-xl">
-      <DialogHeader className="shrink-0"><DialogTitle>Boas-vindas ao portal</DialogTitle><DialogDescription>Vamos conhecer sua participação na igreja. Você pode preencher em poucos passos.</DialogDescription></DialogHeader>
+      <DialogHeader className="shrink-0"><DialogTitle>{data?.registration?"Finalize seu cadastro":"Boas-vindas ao portal"}</DialogTitle><DialogDescription>{data?.registration?"Sua liderança e suas células já estão vinculadas ao seu e-mail. Confira seus dados para concluir o primeiro acesso.":"Vamos conhecer sua participação na igreja. Você pode preencher em poucos passos."}</DialogDescription></DialogHeader>
       {data?.canComplete === false && <div className="space-y-4"><p role="status" className="text-sm">{data.eligibilityMessage}</p><Button type="button" onClick={dismiss}>Entendi</Button></div>}
-      {data?.canComplete !== false && <ol aria-label="Etapas do primeiro acesso" className="grid shrink-0 grid-cols-3 gap-2 text-xs">
-        {["Ministérios", "Célula", "Conferência"].map((label,index)=><li key={label} aria-current={step===index?"step":undefined} className={`border-t-4 pt-2 ${index<=step?"border-primary text-primary":"border-muted text-muted-foreground"}`}><span className="font-semibold">{index+1}.</span> {label}</li>)}
+      {data?.canComplete !== false && <ol aria-label="Etapas do primeiro acesso" className={`grid shrink-0 gap-2 text-xs ${data?.registration?"grid-cols-4":"grid-cols-3"}`}>
+        {(data?.registration?["Cadastro","Ministérios", "Célula", "Conferência"]:["Ministérios", "Célula", "Conferência"]).map((label,index)=><li key={label} aria-current={step===(data?.registration?index-1:index)?"step":undefined} className={`border-t-4 pt-2 ${(data?.registration?index-1:index)<=step?"border-primary text-primary":"border-muted text-muted-foreground"}`}><span className="font-semibold">{index+1}.</span> {label}</li>)}
       </ol>}
-      {data && data.canComplete !== false && <form className="flex min-h-0 flex-col gap-4" onSubmit={event => { event.preventDefault(); if(step<2)setStep(step+1); else void save(); }}>
+      {data && data.canComplete !== false && <form className="flex min-h-0 flex-col gap-4" onSubmit={event => { event.preventDefault(); if(step<2){if(step===-1&&(!profile.name.trim()||!profile.neighborhood.trim()))return;setStep(step+1);} else void save(); }}>
         <div className="min-h-0 space-y-4 overflow-y-auto pr-1" key={step}>
-          <h3 tabIndex={-1} ref={stepHeading} className="font-semibold outline-none">{step===0?"Em quais ministérios você atua?":step===1?"De qual célula você participa?":"Confira suas escolhas"}</h3>
+          <h3 tabIndex={-1} ref={stepHeading} className="font-semibold outline-none">{step===-1?"Confira seus dados":step===0?"Em quais ministérios você atua?":step===1?"De qual célula você participa?":"Confira suas escolhas"}</h3>
+          {step===-1 && data.registration && <div className="space-y-4">
+            <p className="break-all text-sm text-muted-foreground">E-mail de acesso: {data.registration.email}</p>
+            <label className="block space-y-2 text-sm">Nome completo<input required autoComplete="name" value={profile.name} maxLength={250} onChange={e=>setProfile({...profile,name:e.target.value})} className="min-h-11 w-full rounded-lg border bg-background px-3" /></label>
+            <label className="block space-y-2 text-sm">Telefone (opcional)<input type="tel" autoComplete="tel" value={profile.phone} maxLength={40} onChange={e=>setProfile({...profile,phone:e.target.value})} className="min-h-11 w-full rounded-lg border bg-background px-3" /></label>
+            <label className="block space-y-2 text-sm">Bairro<input required autoComplete="address-level2" value={profile.neighborhood} maxLength={250} onChange={e=>setProfile({...profile,neighborhood:e.target.value})} className="min-h-11 w-full rounded-lg border bg-background px-3" /></label>
+          </div>}
           {step===0 && <>
             <p className="text-sm text-muted-foreground">Selecione quantos desejar. Também pode indicar onde gostaria de participar.</p>
             <label className="block space-y-2 text-sm">Buscar ministério<input type="search" value={ministrySearch} onChange={event=>setMinistrySearch(event.target.value)} placeholder="Nome do ministério" className="min-h-11 w-full rounded-lg border bg-background px-3" /></label>
@@ -110,8 +118,8 @@ export default function OnboardingDialog({onCompleted}:{onCompleted?:()=>void} =
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t pt-4">
-          <Button type="button" variant="ghost" disabled={saving} onClick={dismiss}>Agora não</Button>
-          <div className="flex gap-2">{step>0 && <Button type="button" variant="outline" disabled={saving} onClick={()=>setStep(step-1)}>Voltar</Button>}<Button type="submit" disabled={saving}>{saving?"Salvando…":step<2?"Continuar":"Concluir"}</Button></div>
+          {!data.registration&&<Button type="button" variant="ghost" disabled={saving} onClick={dismiss}>Agora não</Button>}
+          <div className="flex gap-2">{step>(data.registration?-1:0) && <Button type="button" variant="outline" disabled={saving} onClick={()=>setStep(step-1)}>Voltar</Button>}<Button type="submit" disabled={saving}>{saving?"Salvando…":step<2?"Continuar":"Concluir"}</Button></div>
         </div>
       </form>}
     </DialogContent>
