@@ -21,8 +21,8 @@ export function hasRole(actor: Actor, roles: AppUserRole[]) {
 }
 export const eventManager = (actor: Actor) =>
   hasRole(actor, ["admin", "cells_general_leader", "network_coordinator", "ministries_general_leader", "ministry_leader", "ebd_teacher"]);
-export const teacher = (actor: Actor, teacherId: string) =>
-  actor.admin || (actor.id === teacherId && hasRole(actor, ["ebd_teacher"]));
+export const teacher = (actor: Actor, teacherId: string, classId?: string) =>
+  actor.admin || (hasRole(actor, ["ebd_teacher"]) && (actor.id === teacherId || Boolean(classId && one('SELECT 1 FROM ebd_class_teachers WHERE classId=? AND memberId=?',classId,actor.id))));
 export const leader = (actor: Actor, leaderId: string) =>
   actor.admin || hasRole(actor, ["ministries_general_leader"]) || (actor.id === leaderId && hasRole(actor, ["ministry_leader", "ministry_subleader"]));
 export function eligibleMember(id: string, roles?: AppUserRole[]) {

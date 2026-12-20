@@ -295,7 +295,7 @@ export default function CalendarClient({
                   {pageItems.map((item) => {
                     const sourceHref = publicView ? (item.source==="event"?`/loja?event=${encodeURIComponent(item.sourceId)}#tickets-title`:undefined) : (()=>{
  if(item.source==="event")return data.events.find(event=>event.id===item.sourceId)?.canManage&&sourceLinks.event?.includes("/gestao")?`/portal/eventos/gestao?event=${encodeURIComponent(item.sourceId)}`:`/portal/eventos?event=${encodeURIComponent(item.sourceId)}`;
- if(item.source==="ebd"){const lesson=data.lessons.find(row=>row.id===item.sourceId);return lesson?(sourceLinks.ebd?.includes("/gestao")?`/portal/ebd/gestao?class=${encodeURIComponent(lesson.classId)}&lesson=${encodeURIComponent(lesson.id)}`:`/portal/ebd/${encodeURIComponent(lesson.classId)}`):"/portal/ebd";}
+ if(item.source==="ebd"){const lesson=data.lessons.find(row=>row.id===item.sourceId);return lesson?(sourceLinks.ebd?.includes("/gestao")?`/portal/ebd/${encodeURIComponent(lesson.classId)}?section=lessons&lesson=${encodeURIComponent(lesson.id)}`:`/portal/ebd/${encodeURIComponent(lesson.classId)}`):"/portal/ebd";}
  if(item.source==="serving"){const assignment=data.assignments.find(row=>row.id===item.sourceId);return assignment&&data.ministries.find(m=>m.id===assignment.ministryId)?.canManageSchedule?`/portal/ministerios/gestao/${encodeURIComponent(assignment.ministryId)}?assignment=${encodeURIComponent(item.sourceId)}`:`/portal/escalas?assignment=${encodeURIComponent(item.sourceId)}`;}
  return sourceLinks[item.source];})();
                     const canEditItem = showEditor && item.source === "manual" && data.manualEntries.some((entry) => entry.id === item.sourceId);

@@ -82,7 +82,7 @@ test("EBD cards link to details without expanding lessons and ministry interest 
   assert.doesNotMatch(html, /Sua disponibilidade|<textarea|Cancelar matrícula|Aulas e presença|Materiais da turma|Presenças:/);
   const details = renderToStaticMarkup(React.createElement(MemberEbdDetailsClient,{initialData:data,classId:"class"}));
   assert.match(details, /Aulas e presença/);
-  assert.match(details, /Materiais da turma/);
+  assert.match(details, /role="tab"[^>]*>Materiais/);
   assert.match(details, /Cancelar matrícula/);
 });
 

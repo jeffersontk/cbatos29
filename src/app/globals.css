@@ -327,6 +327,7 @@ body.system-glass::before {
   background-image: none;
 }
 .portal-app :is(input, textarea, select) { font-size: max(1rem, 16px); }
+.portal-app input.ebd-checkin-code { font-size: 1.5rem; }
 .portal-app :is(input:not([type=checkbox]):not([type=radio]), select) { min-height: 44px; }
 .portal-app :is(input,textarea,select):focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
 .portal-app .glass-panel { background: hsl(var(--card)); box-shadow: none; backdrop-filter: none; }

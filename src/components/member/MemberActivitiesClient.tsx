@@ -1,4 +1,5 @@
 "use client";
+import {useEbdUpdates} from '@/hooks/useEbdUpdates';
 
 import CatalogPhoto from "@/components/commerce/CatalogPhoto";
 
@@ -71,6 +72,7 @@ export default function MemberActivitiesClient({ initialData, initialNow = 0, sh
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
 
   const manager = useActivityData(initialData, "member");
+  useEbdUpdates(manager.refresh);
 
   const { data, busy } = manager;
 

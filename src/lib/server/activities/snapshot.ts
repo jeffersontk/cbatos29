@@ -32,11 +32,12 @@ export function activitySnapshot(actor?: Actor, view?: "member", range?: Activit
     `SELECT c.*,t.name teacherName,
     (SELECT count(*) FROM ebd_enrollments n WHERE n.classId=c.id AND n.status='active') enrolled
     FROM ebd_classes c JOIN members t ON t.id=c.teacherId
-    WHERE (? OR c.visibility='public') AND (c.archived=0 OR ? OR c.teacherId=? OR
+    WHERE (? OR c.visibility='public') AND (c.archived=0 OR ? OR c.teacherId=? OR EXISTS(SELECT 1 FROM ebd_class_teachers et WHERE et.classId=c.id AND et.memberId=?) OR
       EXISTS(SELECT 1 FROM ebd_enrollments en WHERE en.classId=c.id AND en.memberId=?))
     ORDER BY c.name`,
     Number(Boolean(actor)),
     Number(admin),
+    actor && !view && hasRole(actor, ["ebd_teacher"]) ? actor.id : "",
     actor && !view && hasRole(actor, ["ebd_teacher"]) ? actor.id : "",
     id,
   );
@@ -54,7 +55,7 @@ export function activitySnapshot(actor?: Actor, view?: "member", range?: Activit
     id,
   );
   const ownedClasses = JSON.stringify(
-    classRows.filter((c) => actor && !view && teacher(actor, c.teacherId)).map((c) => c.id),
+    classRows.filter((c) => actor && !view && teacher(actor, c.teacherId, c.id)).map((c) => c.id),
   );
   const ownedMinistries = JSON.stringify(
     ministryRows.filter((m) => actor && !view && ministryPeopleManager(actor, m)).map((m) => m.id),
@@ -74,8 +75,8 @@ export function activitySnapshot(actor?: Actor, view?: "member", range?: Activit
         ownedClasses,
       )
     : [];
-  const lessonRows = all<EbdLesson>(
-    `SELECT * FROM ebd_lessons WHERE classId IN (SELECT value FROM json_each(?))
+  const lessonRows = all<EbdLesson & {attendanceCode:string}>(
+    `SELECT id,classId,title,startAt,endAt,attendanceCode,checkinOpen,cancelled FROM ebd_lessons WHERE classId IN (SELECT value FROM json_each(?))
     AND (cancelled=0 OR classId IN (SELECT value FROM json_each(?)) OR
       EXISTS(SELECT 1 FROM ebd_attendance a WHERE a.lessonId=ebd_lessons.id AND a.memberId=?)) ORDER BY startAt`,
     visibleClasses,
@@ -83,13 +84,13 @@ export function activitySnapshot(actor?: Actor, view?: "member", range?: Activit
     id,
   );
   const canShowCode = new Set(
-    classRows.filter((c) => actor && !view && teacher(actor, c.teacherId)).map((c) => c.id),
+    classRows.filter((c) => actor && !view && teacher(actor, c.teacherId, c.id)).map((c) => c.id),
   );
-  const lessons = lessonRows.map(({ checkinCode, ...l }) => ({
+  const lessons = lessonRows.map(({ attendanceCode, ...l }) => ({
     ...l,
     checkinOpen: Boolean(l.checkinOpen) && Boolean(actor),
     cancelled: Boolean(l.cancelled),
-    ...(canShowCode.has(l.classId) ? { checkinCode } : {}),
+    ...(canShowCode.has(l.classId) ? { checkinCode:attendanceCode } : {}),
   }));
   const attendance = actor
     ? all<AttendanceRecord>(
@@ -101,7 +102,7 @@ export function activitySnapshot(actor?: Actor, view?: "member", range?: Activit
     : [];
   const materials = actor
     ? all<EbdMaterial>(
-        `SELECT f.id,f.classId,f.name,f.mime,f.bytes,f.createdAt FROM ebd_materials f JOIN ebd_classes c ON c.id=f.classId
+        `SELECT f.id,f.classId,f.name,f.mime,f.bytes,f.createdAt,f.lessonId,f.description FROM ebd_materials f JOIN ebd_classes c ON c.id=f.classId
     WHERE f.deleted=0 AND c.archived=0 AND (f.classId IN (SELECT value FROM json_each(?)) OR EXISTS(
       SELECT 1 FROM ebd_enrollments n WHERE n.classId=c.id AND n.memberId=? AND n.status='active')) ORDER BY f.createdAt DESC`,
         ownedClasses,
@@ -183,6 +184,9 @@ export function activitySnapshot(actor?: Actor, view?: "member", range?: Activit
     people,
     classes: classRows.map((c) => ({
       ...c,
+      canManage: Boolean(actor && !view && teacher(actor,c.teacherId,c.id)),
+      teacherIds: actor ? [c.teacherId,...all<{memberId:string}>('SELECT memberId FROM ebd_class_teachers WHERE classId=?',c.id).map(row=>row.memberId)] : [],
+      teacherNames: actor ? [c.teacherName,...all<{name:string}>('SELECT m.name FROM members m JOIN ebd_class_teachers t ON t.memberId=m.id WHERE t.classId=? ORDER BY m.name',c.id).map(row=>row.name)] : [],
       teacherId: actor ? c.teacherId : "",
       teacherName: actor ? c.teacherName : "",
       archived: Boolean(c.archived),

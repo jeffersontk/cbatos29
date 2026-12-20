@@ -94,6 +94,11 @@ const migrations = [
   CREATE TABLE ministry_additional_leaders(ministryId TEXT NOT NULL REFERENCES act_ministries(id),memberId TEXT NOT NULL REFERENCES members(id),PRIMARY KEY(ministryId,memberId));
   CREATE TABLE cell_merge_aliases(sourceId TEXT PRIMARY KEY REFERENCES cells(id),targetId TEXT REFERENCES cells(id));
   CREATE TABLE ministry_import_directory(nameKey TEXT PRIMARY KEY,name TEXT NOT NULL,profile TEXT NOT NULL,ministryId TEXT REFERENCES act_ministries(id),pendingLeaders TEXT NOT NULL DEFAULT '[]');`,
+  `ALTER TABLE ebd_lessons ADD COLUMN attendanceCode TEXT NOT NULL DEFAULT '0000' CHECK(length(attendanceCode)=4 AND attendanceCode NOT GLOB '*[^0-9]*');
+  UPDATE ebd_lessons SET attendanceCode=printf('%04d',abs(random()%10000));`,
+  `CREATE TABLE ebd_class_teachers(classId TEXT NOT NULL REFERENCES ebd_classes(id),memberId TEXT NOT NULL REFERENCES members(id),PRIMARY KEY(classId,memberId));
+  ALTER TABLE ebd_materials ADD COLUMN lessonId TEXT REFERENCES ebd_lessons(id);
+  ALTER TABLE ebd_materials ADD COLUMN description TEXT NOT NULL DEFAULT '';`,
 ];
 
 let connection: DatabaseSync | undefined;

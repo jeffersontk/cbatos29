@@ -5,6 +5,10 @@ import { activityMigration } from "../../src/lib/server/activities/schema";
 // shape, including its original promotion trigger, before opening it for upgrade.
 export function restorePreCommerceSchema() {
   database().exec(`
+    DROP TABLE ebd_class_teachers;
+    ALTER TABLE ebd_materials DROP COLUMN lessonId;
+    ALTER TABLE ebd_materials DROP COLUMN description;
+    ALTER TABLE ebd_lessons DROP COLUMN attendanceCode;
     ALTER TABLE cells DROP COLUMN postalCode;
     DROP TABLE ministry_import_directory;
     DROP TABLE cell_merge_aliases;

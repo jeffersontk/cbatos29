@@ -26,7 +26,7 @@ function protectLastAdmin(id: string) {
 }
 function protectActivityLeadership(id: string, roles: AppUserRole[] = []) {
   if (!roles.includes("admin") && !roles.includes("ebd_teacher")) {
-    valid(!one("SELECT id FROM ebd_classes WHERE teacherId=? AND archived=0", id), "Altere o professor das turmas ativas antes de remover o papel ou arquivar o cadastro.");
+    valid(!one("SELECT id FROM ebd_classes WHERE (teacherId=? OR EXISTS(SELECT 1 FROM ebd_class_teachers et WHERE et.classId=ebd_classes.id AND et.memberId=?)) AND archived=0", id,id), "Altere o professor das turmas ativas antes de remover o papel ou arquivar o cadastro.");
   }
   if (!roles.some(role => ["admin", "ministries_general_leader", "ministry_leader", "ministry_subleader"].includes(role))) {
     valid(!one("SELECT id FROM act_ministries WHERE (leaderId=? OR EXISTS(SELECT 1 FROM ministry_additional_leaders al WHERE al.ministryId=act_ministries.id AND al.memberId=?)) AND archived=0", id,id), "Altere a liderança dos ministérios ativos antes de remover o papel ou arquivar o cadastro.");

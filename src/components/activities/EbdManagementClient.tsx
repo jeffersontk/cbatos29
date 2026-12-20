@@ -1,9 +1,12 @@
 "use client";
+import {useEbdUpdates} from '@/hooks/useEbdUpdates';
 
+import Link from "next/link";
+import EbdNextLesson from "@/components/member/EbdNextLesson";
 import { useRef, useState, type FormEvent } from "react";
 import { useFormChanges } from "@/hooks/useFormChanges";
 import { useQueryState } from "@/hooks/useQueryState";
-import { BookOpen, ClipboardCheck, DoorOpen, Plus, Users } from "lucide-react";
+import { DoorOpen, Plus, Users } from "lucide-react";
 
 import {
   ActivityFeedback, ActivityField, ActivityInput, ActivitySelect, useActivityData, type ActivityManager,
@@ -11,7 +14,6 @@ import {
 import EbdClassWorkbench from "@/components/activities/EbdClassWorkbench";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import PaginatedList from "@/components/common/PaginatedList";
-import KpiCard from "@/components/dashboard/KpiCard";
 import StatusBadge from "@/components/dashboard/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,6 +24,8 @@ import type { AppSession } from "@/lib/auth/session";
 
 function ClassForm({ manager, record, isAdmin, onClose }: { manager: ActivityManager; record?: EbdClassRecord; isAdmin: boolean; onClose: () => void }) {
   const { attachForm, dirty, onChange: trackChange, confirmDiscard } = useFormChanges();
+  const [teacherSearch,setTeacherSearch]=useState("");
+  const [teacherIds,setTeacherIds]=useState(record?.teacherIds??(record?[record.teacherId]:[]));
   const teachers = manager.data.people.filter((person) => person.roles.includes("ebd_teacher") || person.roles.includes("admin"));
 
   async function save(submission: FormEvent<HTMLFormElement>) {
@@ -34,6 +38,7 @@ function ClassForm({ manager, record, isAdmin, onClose }: { manager: ActivityMan
         description: String(fields.get("description")).trim(),
         room: String(fields.get("room")).trim(),
         teacherId: isAdmin ? fields.get("teacherId") : undefined,
+        ...(isAdmin?{teacherIds:[...new Set([String(fields.get("teacherId")),...teacherIds])]}:{}),
         capacity: Number(fields.get("capacity")),
         visibility: fields.get("visibility"),
       },
@@ -62,6 +67,7 @@ function ClassForm({ manager, record, isAdmin, onClose }: { manager: ActivityMan
             </ActivitySelect>
           </ActivityField>
         )}
+        {isAdmin&&<fieldset className="min-w-0 space-y-2 rounded-xl border p-3 sm:col-span-2"><legend className="px-1 text-sm font-medium">Equipe de professores</legend><ActivityInput label="Buscar professor" type="search" value={teacherSearch} onChange={event=>setTeacherSearch(event.target.value)} placeholder="Nome do professor…"/><p className="text-xs text-muted-foreground">O responsável também faz parte da equipe. Os professores vinculados podem administrar esta turma.</p><div className="max-h-52 space-y-1 overflow-y-auto">{teachers.filter(person=>person.name.toLocaleLowerCase('pt-BR').includes(teacherSearch.toLocaleLowerCase('pt-BR'))).map(person=><label key={person.id} className="flex min-h-11 items-center gap-3 rounded-lg px-2 text-sm"><input type="checkbox" checked={teacherIds.includes(person.id)} onChange={event=>setTeacherIds(current=>event.target.checked?[...current,person.id]:current.filter(id=>id!==person.id))}/>{person.name}</label>)}</div></fieldset>}
         <ActivityField label="Descrição" className="sm:col-span-2">
           <Textarea name="description" defaultValue={record?.description} rows={3} />
         </ActivityField>
@@ -114,8 +120,20 @@ function ClassEditor({
   );
 }
 
+export function EbdClassWorkspace({manager,record,isAdmin,onUploading}:{manager:ActivityManager;record:EbdClassRecord;isAdmin:boolean;onUploading:(uploading:boolean)=>void}) {
+  const [editing,setEditing]=useState(false);
+  return <div data-ebd-editor className="min-w-0 space-y-5">
+    <Link href="/portal/ebd" className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline">Todas as minhas turmas</Link>
+    <header className="space-y-2"><h1 className="break-words text-2xl font-semibold sm:text-3xl">{record.name}</h1><p className="break-words text-sm text-muted-foreground">{record.teacherNames?.join(', ')||record.teacherName}{record.room?' · '+record.room:''}</p><p className="text-sm text-muted-foreground">{record.enrolled} alunos · {record.capacity} vagas{record.archived?' · Arquivada':''}</p></header>
+    <ActivityFeedback busy={manager.busy} feedback={manager.feedback}/>
+    {editing?<ClassForm manager={manager} record={record} isAdmin={isAdmin} onClose={()=>setEditing(false)}/>:<div className="flex flex-wrap gap-2"><Button variant="outline" disabled={manager.busy||record.archived&&!isAdmin} onClick={()=>setEditing(true)}>Configurações da turma</Button>{isAdmin&&<Button variant="ghost" disabled={manager.busy} onClick={()=>{if(window.confirm(`${record.archived?'Restaurar':'Arquivar'} a turma ${record.name}?`))void manager.run('class.archive',{id:record.id,archived:!record.archived});}}>{record.archived?'Restaurar turma':'Arquivar turma'}</Button>}</div>}
+    {!editing&&<EbdClassWorkbench manager={manager} record={record} isAdmin={isAdmin} onUploading={onUploading}/>}
+  </div>;
+}
+
 export default function EbdManagementClient({ initialData, session }: { initialData: ActivitySnapshot; session: AppSession }) {
   const dataManager = useActivityData(initialData);
+  useEbdUpdates(dataManager.refresh);
   const [uploading, setUploading] = useState(false);
   const [selectedId, setSelectedId] = useQueryState("class");
   const [filter, setFilter] = useQueryState("classes", "active");
@@ -123,14 +141,13 @@ export default function EbdManagementClient({ initialData, session }: { initialD
   const filterRef = useRef<HTMLSelectElement>(null);
   const manager = { ...dataManager, busy: dataManager.busy || uploading };
   const isAdmin = session.roles.includes("admin");
-  const classes = manager.data.classes.filter((record) => isAdmin || (session.roles.includes("ebd_teacher") && record.teacherId === session.memberId));
+  const classes = manager.data.classes.filter((record) => isAdmin || (session.roles.includes("ebd_teacher") && (record.teacherIds??[record.teacherId]).includes(session.memberId??'')));
   const active = classes.filter((record) => !record.archived);
   const visible = classes.filter((record) => filter === "all" || record.archived === (filter === "archived"));
   const lessonIds = new Set(manager.data.lessons.filter((lesson) => !lesson.cancelled && active.some((record) => record.id === lesson.classId)).map((lesson) => lesson.id));
   const attendance = manager.data.attendance.filter((row) => lessonIds.has(row.lessonId));
   const frequency = attendance.length ? `${Math.round(100 * attendance.filter((row) => row.present).length / attendance.length)}%` : "—";
-  const selected = classes.find((record) => record.id === selectedId);
-  const showEditor = selectedId === "new" || !!selected;
+  const showEditor = selectedId === "new";
 
   function openEditor(id: string, target: HTMLButtonElement) {
     trigger.current = target;
@@ -142,11 +159,8 @@ export default function EbdManagementClient({ initialData, session }: { initialD
     <DashboardLayout title="Escola Bíblica Dominical" subtitle="Organize turmas, prepare aulas e acompanhe a frequência dos alunos."
       actions={[{ label: "Abrir calendário", href: "/portal/agenda/gestao", variant: "outline" }]}
     >
-      <section className="kpi-grid" aria-label="Resumo da EBD">
-        <KpiCard title="Turmas ativas" value={String(active.length)} helper="Turmas disponíveis no seu escopo de gestão." icon={BookOpen} />
-        <KpiCard title="Matrículas ativas" value={String(active.reduce((sum, record) => sum + record.enrolled, 0))} helper="Alunos nas turmas ativas." icon={Users} />
-        <KpiCard title="Frequência registrada" value={frequency} helper="Presenças entre os registros de chamada." icon={ClipboardCheck} />
-      </section>
+      <EbdNextLesson data={manager.data} classIds={new Set(active.map(row=>row.id))} now={manager.data.generatedAt??0}/>
+      {isAdmin&&<p className="text-sm text-muted-foreground">{active.length} turmas ativas · {active.reduce((sum,record)=>sum+record.enrolled,0)} matrículas · {frequency} de presenças entre chamadas registradas</p>}
       {!showEditor && <ActivityFeedback busy={manager.busy} feedback={manager.feedback} />}
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-end justify-between gap-3 space-y-0">
@@ -174,14 +188,11 @@ export default function EbdManagementClient({ initialData, session }: { initialD
                 <StatusBadge label={record.archived ? "Arquivada" : `${record.capacity - record.enrolled} vagas livres`} tone={record.archived ? "neutral" : record.enrolled < record.capacity ? "success" : "warning"} />
               </div>
               <div className="space-y-1 text-sm text-muted-foreground">
-                <p className="flex items-center gap-2"><Users className="size-4 shrink-0" aria-hidden="true" /> {record.teacherName}</p>
+                <p className="flex items-center gap-2"><Users className="size-4 shrink-0" aria-hidden="true" /> {record.teacherNames?.join(', ')||record.teacherName}</p>
                 {record.room && <p className="flex items-center gap-2"><DoorOpen className="size-4 shrink-0" aria-hidden="true" /> {record.room}</p>}
                 <p>{record.enrolled} de {record.capacity} vagas ocupadas</p>
               </div>
-              <Button variant="outline" size="sm" className="mt-auto self-start" disabled={manager.busy}
-                aria-label={`Gerenciar ${record.name}`} onClick={(click) => openEditor(record.id, click.currentTarget)}>
-                Gerenciar turma
-              </Button>
+              <Button asChild variant="outline" size="sm" className="mt-auto self-start"><Link href={`/portal/ebd/${record.id}`} aria-label={`Gerenciar ${record.name}`}>Abrir turma</Link></Button>
             </article>
           ))}
         </div>}</PaginatedList></CardContent>
@@ -192,7 +203,7 @@ export default function EbdManagementClient({ initialData, session }: { initialD
             event.preventDefault();
             (trigger.current?.isConnected ? trigger.current : filterRef.current)?.focus();
           }}>
-            <ClassEditor key={selectedId} manager={manager} record={selected} isAdmin={isAdmin} onClose={() => setSelectedId("")} onUploading={setUploading} />
+            <ClassEditor key={selectedId} manager={manager} record={undefined} isAdmin={isAdmin} onClose={() => setSelectedId("")} onUploading={setUploading} />
           </DialogContent>
         )}
       </Dialog>

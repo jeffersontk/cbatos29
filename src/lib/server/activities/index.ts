@@ -1,5 +1,5 @@
 import type { ActivityResponse } from "../../activities/types";
-import { transaction } from "../db";
+import { one, run, transaction } from "../db";
 import { CommunityError, object } from "../validation";
 import { calendarAction, type ActivityRange } from "./calendar";
 import { ebdAction } from "./ebd";
@@ -26,6 +26,13 @@ export function executeActivityAction(
   range?: ActivityRange,
 ): ActivityResponse {
   const p = object(payload);
+  // Commit the attempt separately: a rejected check-in must not undo its counter.
+  if(action==='lesson.checkin')transaction(()=>{
+    const actor=currentActor(credential),key='ebd-checkin-'+actor.id,now=Date.now();
+    run('DELETE FROM rate_limits WHERE key=? AND expiresAt<=?',key,now);
+    if((one<{count:number}>('SELECT count FROM rate_limits WHERE key=?',key)?.count??0)>=6)throw new CommunityError('Muitas tentativas. Aguarde um minuto antes de tentar novamente.',429);
+    run('INSERT INTO rate_limits(key,count,expiresAt) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1',key,now+60000);
+  });
   let deleted: string | undefined;
   const result = transaction(() => {
     const actor = currentActor(credential);

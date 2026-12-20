@@ -62,6 +62,7 @@ export function uploadMaterial(
   file: MaterialFile,
   view?: "member",
   range?: ActivityRange,
+  metadata?: {lessonId?: string;description?: string},
 ) {
   const id = randomUUID();
   let written = false;
@@ -71,6 +72,9 @@ export function uploadMaterial(
         group = classRow(identifier(classId));
       classManager(actor, group);
       valid(!group.archived, "Turma arquivada.");
+      const lessonId=metadata?.lessonId?identifier(metadata.lessonId):null;
+      if(lessonId){const lesson=getRow<{classId:string;cancelled:number}>('ebd_lessons',lessonId);valid(lesson.classId===group.id&&!lesson.cancelled,'Selecione uma aula ativa desta turma.');}
+      const description=field(metadata?.description??'','descrição',false,1000);
       const { name, mime } = validateFile(file);
       mkdirSync(dir(), { recursive: true, mode: 0o700 });
       const descriptor = openSync(stored(id), "wx", 0o600);
@@ -81,13 +85,15 @@ export function uploadMaterial(
         closeSync(descriptor);
       }
       run(
-        "INSERT INTO ebd_materials(id,classId,name,mime,bytes,createdAt) VALUES(?,?,?,?,?,?)",
+        "INSERT INTO ebd_materials(id,classId,name,mime,bytes,createdAt,lessonId,description) VALUES(?,?,?,?,?,?,?,?)",
         id,
         group.id,
         name,
         mime,
         file.bytes.length,
         now(),
+        lessonId,
+        description,
       );
       audit(actor, "material.upload", id);
       return { data: activitySnapshot(actor, view, range), message: "Material enviado." };
@@ -110,7 +116,7 @@ export function downloadMaterial(credential: Credential, id: string) {
       file = getRow<EbdMaterial & { deleted: number }>("ebd_materials", identifier(id)),
       group = classRow(file.classId);
     requireAccess(
-      !file.deleted && !group.archived && (teacher(actor, group.teacherId) || enrolled(group.id, actor.id)),
+      !file.deleted && !group.archived && (teacher(actor, group.teacherId, group.id) || enrolled(group.id, actor.id)),
     );
     return { name: file.name, mime: file.mime, bytes: readFileSync(stored(file.id)) };
   }, "read");

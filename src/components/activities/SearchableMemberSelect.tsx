@@ -11,11 +11,12 @@ export function filterMemberOptions(options:MemberOption[],query:string){
   return options.filter(option=>terms.every(term=>normalize(option.name).includes(term)));
 }
 
-export default function SearchableMemberSelect({options,value,onChange,label="Membro",disabled=false,inlineResults=false,openAbove=false}:{options:MemberOption[];value:string;onChange:(id:string)=>void;label?:string;disabled?:boolean;inlineResults?:boolean;openAbove?:boolean}){
+export default function SearchableMemberSelect({options,value,onChange,label="Membro",disabled=false,inlineResults=false,openAbove=false,resultLimit=50}:{options:MemberOption[];value:string;onChange:(id:string)=>void;label?:string;disabled?:boolean;inlineResults?:boolean;openAbove?:boolean;resultLimit?:number}){
   const listId=useId();
   const [open,setOpen]=useState(false),[query,setQuery]=useState(""),[active,setActive]=useState(0);
   const selected=options.find(option=>option.id===value);
-  const filtered=filterMemberOptions(options,query);
+  const matches=filterMemberOptions(options,query);
+  const filtered=matches.slice(0,resultLimit);
   useEffect(()=>{if(open)document.getElementById(`${listId}-${active}`)?.scrollIntoView({block:"nearest"});},[active,open,listId]);
   function choose(option:MemberOption){onChange(option.id);setQuery("");setOpen(false);setActive(0);}
   return <div className="relative" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setOpen(false);}}>
@@ -30,6 +31,7 @@ export default function SearchableMemberSelect({options,value,onChange,label="Me
         if(event.key==="Escape"){event.preventDefault();setOpen(false);}
       }}/>
     <div id={listId} role="listbox" aria-label={`Resultados de ${label}`} hidden={!open} className={`${inlineResults ? "relative mt-2 max-h-44" : openAbove ? "absolute inset-x-0 bottom-full z-40 mb-2 max-h-44 shadow-lg" : "absolute inset-x-0 top-full z-40 mt-1 max-h-64 shadow-lg"} overflow-y-auto overscroll-contain rounded-xl border bg-popover p-1 text-popover-foreground`}>
+      {matches.length>resultLimit&&<p className="p-2 text-xs text-muted-foreground">Mostrando {resultLimit} resultados. Digite mais letras para refinar.</p>}
       {!filtered.length&&<p className="p-3 text-sm text-muted-foreground">Nenhum membro encontrado.</p>}
       {filtered.map((option,index)=><button id={`${listId}-${index}`} role="option" aria-selected={option.id===value} tabIndex={-1} type="button" key={option.id} className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm ${index===active?"bg-muted":"hover:bg-muted"}`} onMouseDown={event=>event.preventDefault()} onMouseEnter={()=>setActive(index)} onClick={()=>choose(option)}><span className="break-words">{option.name}</span>{option.id===value&&<Check className="size-4 shrink-0" aria-hidden="true"/>}</button>)}
     </div>

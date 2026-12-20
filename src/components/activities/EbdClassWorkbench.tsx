@@ -4,11 +4,13 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { useFormChanges } from "@/hooks/useFormChanges";
 import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { useQueryState } from "@/hooks/useQueryState";
-import { CalendarDays, Download, Plus, Upload } from "lucide-react";
+import { CalendarDays, Plus, Upload } from "lucide-react";
 
 import {
   ActivityFeedback, ActivityField, ActivityInput, ActivitySelect, formatActivityDate, isoFromLocal, localFromIso, type ActivityManager,
 } from "@/components/activities/ActivityControls";
+import SearchableMemberSelect from "./SearchableMemberSelect";
+import EbdMaterials from "@/components/member/EbdMaterials";
 import PaginatedList from "@/components/common/PaginatedList";
 import StatusBadge from "@/components/dashboard/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -43,12 +45,7 @@ function EnrollmentPanel({ manager, record }: SectionProps) {
       {!record.archived && (
         <form data-dirty={selectedMember ? "true" : undefined} onSubmit={enroll} className="space-y-2 rounded-xl border bg-muted/30 p-3">
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-            <ActivityField label="Selecionar membro">
-              <ActivitySelect value={selectedMember} onChange={(change) => setSelectedMember(change.target.value)} disabled={manager.busy || candidates.length === 0} required>
-                <option value="">Escolha um membro ativo</option>
-                {candidates.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-              </ActivitySelect>
-            </ActivityField>
+            <div className="min-w-0 space-y-2"><p className="text-sm font-medium">Buscar aluno para matricular</p><SearchableMemberSelect options={candidates} value={selectedMember} onChange={setSelectedMember} label="Buscar aluno para matricular" disabled={manager.busy||!candidates.length} inlineResults/><p className="text-xs text-muted-foreground">{Math.max(0,record.capacity-record.enrolled)} vagas disponíveis</p></div>
             <Button disabled={manager.busy || !selectedMember || record.enrolled >= record.capacity}>Matricular</Button>
           </div>
           {record.enrolled >= record.capacity && <p className="text-sm text-muted-foreground">A turma atingiu a capacidade.</p>}
@@ -105,7 +102,7 @@ function LessonForm({ manager, record, lesson, onClose }: SectionProps & { lesso
       <fieldset disabled={manager.busy} className="grid gap-3 sm:grid-cols-2">
         <ActivityInput label="Título da aula" name="title" defaultValue={lesson?.title} required />
         <label className="flex items-center gap-2 self-end py-2 text-sm font-medium">
-          <input name="checkinOpen" type="checkbox" className="size-4 accent-primary" defaultChecked={lesson?.checkinOpen} />
+          <input name="checkinOpen" type="checkbox" className="size-4 accent-primary" defaultChecked={lesson?.checkinOpen??true} />
           Habilitar presença por código
         </label>
         <ActivityInput label="Início da aula" name="startAt" type="datetime-local" defaultValue={lesson ? localFromIso(lesson.startAt) : ""} required />
@@ -247,10 +244,11 @@ function LessonPanel({ manager, record }: SectionProps) {
 }
 
 function MaterialPanel({ manager, record, onUploading }: SectionProps & Pick<WorkbenchProps, "onUploading">) {
-  const { attachForm, dirty, onChange: trackChange, reset } = useFormChanges();
+  const { attachForm, dirty, onChange: trackChange, reset, confirmDiscard } = useFormChanges();
+  const [showUpload,setShowUpload]=useState(false);
   const fileId = useId();
   const uploading = useRef(false);
-  const materials = manager.data.materials.filter((material) => material.classId === record.id);
+
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -272,6 +270,7 @@ function MaterialPanel({ manager, record, onUploading }: SectionProps & Pick<Wor
       if (!response.ok) throw new Error(result.error || "Não foi possível enviar o material.");
       form.reset();
       reset();
+      setShowUpload(false);
       if (!await manager.refresh()) manager.showError("Material enviado. Não foi possível atualizar a lista.");
     } catch (error) {
       manager.showError(error instanceof TypeError || error instanceof SyntaxError ? "Não foi possível comunicar com o servidor." : error instanceof Error ? error.message : "Não foi possível enviar o material.");
@@ -283,8 +282,8 @@ function MaterialPanel({ manager, record, onUploading }: SectionProps & Pick<Wor
 
   return (
     <section aria-label="Materiais" className="space-y-3">
-      <h3 className="font-semibold">Materiais da turma</h3>
-      {!record.archived && (
+      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Materiais da turma</h3>{!record.archived&&!showUpload&&<Button variant="outline" disabled={manager.busy} onClick={()=>setShowUpload(true)}><Plus aria-hidden="true"/>Adicionar material</Button>}</div>
+      {!record.archived && showUpload && (
         <form ref={attachForm} data-dirty={dirty ? "true" : undefined} onChange={trackChange} onSubmit={upload} className="space-y-2 rounded-xl border bg-muted/30 p-3">
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
             <div className="space-y-1.5">
@@ -293,40 +292,26 @@ function MaterialPanel({ manager, record, onUploading }: SectionProps & Pick<Wor
             </div>
             <Button disabled={manager.busy}><Upload /> Enviar material</Button>
           </div>
+          <ActivityField label="Vincular à aula (opcional)"><ActivitySelect name="lessonId"><option value="">Biblioteca geral da turma</option>{manager.data.lessons.filter(lesson=>lesson.classId===record.id&&!lesson.cancelled).map(lesson=><option key={lesson.id} value={lesson.id}>{lesson.title}</option>)}</ActivitySelect></ActivityField>
+          <ActivityInput label="Descrição do material (opcional)" name="description" maxLength={1000}/>
           <p className="text-xs text-muted-foreground">PDF, PNG, JPEG ou TXT de até 10 MiB.</p>
           <ActivityFeedback busy={manager.busy} feedback={manager.feedback} />
+          <Button type="button" variant="ghost" disabled={manager.busy} onClick={()=>{if(confirmDiscard())setShowUpload(false);}}>Cancelar envio</Button>
         </form>
       )}
-      {!materials.length && <p className="text-sm text-muted-foreground">Nenhum material disponível nesta turma.</p>}
-      <PaginatedList items={materials} label="Materiais" resetKey={record.id}>{(pageItems) => (
-        <ul className="space-y-2">
-          {pageItems.map((material) => (
-            <li key={material.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3">
-              <div className="min-w-0">
-                <p className="break-all text-sm font-medium">{material.name}</p>
-                <p className="text-xs text-muted-foreground">{Math.max(1, Math.round(material.bytes / 1024))} KiB · {formatActivityDate(material.createdAt)}</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button asChild variant="outline" size="sm"><a href={`/api/activities/materials/${encodeURIComponent(material.id)}`} aria-label={`Baixar ${material.name}`}><Download /> Baixar</a></Button>
-                {!record.archived && <Button type="button" variant="ghost" size="sm" className="text-destructive" disabled={manager.busy} aria-label={`Excluir ${material.name}`} onClick={() => {
-                  if (window.confirm(`Excluir o arquivo ${material.name}?`)) void manager.run("material.delete", { id: material.id });
-                }}>Excluir</Button>}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}</PaginatedList>
+      <EbdMaterials data={manager.data} classId={record.id} busy={manager.busy} onDelete={record.archived?undefined:file=>void manager.run('material.delete',{id:file.id})}/>
     </section>
   );
 }
 
 export default function EbdClassWorkbench({ manager, record, onUploading }: WorkbenchProps) {
-  const [tab, setTab] = useState("lessons");
+  const [section, setTab] = useQueryState("section","lessons");
+  const tab=["lessons","enrollments","materials"].includes(section)?section:"lessons";
   return (
     <Tabs data-ebd-workbench value={tab} onValueChange={next => { if (!document.querySelector('[data-ebd-workbench] [data-dirty="true"]') || window.confirm("Há alterações não salvas. Deseja descartá-las?")) setTab(next); }} className="space-y-3 border-t pt-4">
       <TabsList className="h-auto max-w-full flex-wrap justify-start">
         <TabsTrigger value="lessons">Aulas e chamada</TabsTrigger>
-        <TabsTrigger value="enrollments">Matrículas</TabsTrigger>
+        <TabsTrigger value="enrollments">Alunos</TabsTrigger>
         <TabsTrigger value="materials">Materiais</TabsTrigger>
       </TabsList>
       <TabsContent value="lessons"><LessonPanel manager={manager} record={record} /></TabsContent>

@@ -32,6 +32,7 @@ export async function POST(request: Request) {
         },
         view,
         range,
+        {lessonId:field(data.get('lessonId')??'', 'aula',false),description:field(data.get('description')??'', 'descrição',false,1000)},
       ),
       { headers },
     );

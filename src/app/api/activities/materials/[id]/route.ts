@@ -11,7 +11,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         ...headers,
         "Content-Type": file.mime,
         "Content-Length": String(file.bytes.length),
-        "Content-Disposition": `attachment; filename*=UTF-8''${name}`,
+        "Content-Disposition": `${new URL(_request.url).searchParams.get('preview')==='1'?'inline':'attachment'}; filename*=UTF-8''${name}`,
         "Content-Security-Policy": "sandbox",
       },
     });

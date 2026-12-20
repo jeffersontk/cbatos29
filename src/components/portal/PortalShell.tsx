@@ -1,5 +1,6 @@
 "use client";
 import ThemeSelector from "@/components/theme/ThemeSelector";
+import SundayEbdHighlight from '@/components/member/SundayEbdHighlight';
 
 import Link from 'next/link';
 import BrandLogo from '@/components/BrandLogo';
@@ -23,7 +24,7 @@ export default function PortalShell({session,children}:{session:AppSession;child
   const groups=portalNavigation(session);
   const active=portalActiveKey(pathname);
   const current=groups.flatMap(group=>group.items).find(item=>item.key===active);
-  const tabs=portalModuleTabs(session,active);
+  const tabs=active==='ebd'&&pathname!=='/portal/ebd'&&pathname!=='/portal/ebd/gestao'?[]:portalModuleTabs(session,active);
   const bottom=groups[0].items.filter(item=>['home','cells','calendar'].includes(item.key));
   const primaryActive=bottom.some(item=>item.key===active);
   const shortName=session.name.trim().split(' ')[0];
@@ -58,6 +59,7 @@ export default function PortalShell({session,children}:{session:AppSession;child
           const selected=tab.key==='management'?pathname===tab.href||pathname.startsWith(tab.href+'/'):!pathname.includes('/gestao');
           return <Link key={tab.key} href={tab.href} aria-current={selected?'page':undefined} className={cn('flex min-h-12 items-center border-b-2 px-4 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',selected?'border-primary text-primary':'border-transparent text-muted-foreground hover:text-foreground')}>{tab.label}</Link>;
         })}</nav>}
+        <SundayEbdHighlight key={session.memberId} session={session}/>
         {children}
       </main>
     </div>

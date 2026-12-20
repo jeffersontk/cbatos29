@@ -3,6 +3,7 @@ import type { AppUserRole } from "../auth/session";
 export type Visibility = "public" | "members" | "private";
 export interface ActivityPerson { id: string; name: string; roles: AppUserRole[] }
 export interface EbdClassRecord {
+  teacherIds?: string[]; teacherNames?: string[]; canManage?: boolean;
   id: string; name: string; description: string; teacherId: string; teacherName: string;
   capacity: number; room: string; visibility: "public" | "members"; archived: boolean; enrolled: number;
 }
@@ -17,6 +18,7 @@ export interface AttendanceRecord {
   lessonId: string; memberId: string; memberName: string; present: boolean; recordedAt: string;
 }
 export interface EbdMaterial {
+  lessonId?: string | null; description?: string;
   id: string; classId: string; name: string; mime: string; bytes: number; createdAt: string;
 }
 export interface MinistryRecord {

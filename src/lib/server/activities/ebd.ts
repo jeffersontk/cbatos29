@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import type { EbdClassRecord, EbdLesson } from "../../activities/types";
-import { one, run } from "../db";
+import { all, one, run } from "../db";
 import type { Actor } from "../records";
 import { boolean, choice, count, field, object, requireAccess, valid } from "../validation";
 import {
@@ -18,7 +18,7 @@ import {
 
 export const classRow = (id: string) => getRow<EbdClassRecord>("ebd_classes", id);
 export function classManager(actor: Actor, group: EbdClassRecord) {
-  requireAccess(teacher(actor, group.teacherId));
+  requireAccess(teacher(actor, group.teacherId, group.id));
 }
 export function enrolled(classId: string, memberId: string) {
   return Boolean(
@@ -36,6 +36,15 @@ function saveClass(actor: Actor, input: Input) {
   const teacherId = identifier(input.teacherId ?? old?.teacherId);
   requireAccess(actor.admin || teacherId === old?.teacherId);
   eligibleMember(teacherId, ["admin", "ebd_teacher"]);
+  const existing=old ? [old.teacherId,...all<{memberId:string}>('SELECT memberId FROM ebd_class_teachers WHERE classId=?',old.id).map(row=>row.memberId)] : [];
+  let teacherIds=input.teacherIds===undefined ? [...new Set([teacherId,...existing.filter(id=>id!==old?.teacherId)])] : (()=>{
+    valid(Array.isArray(input.teacherIds)&&input.teacherIds.length>0&&input.teacherIds.length<=100,'Informe os professores da turma.');
+    return [...new Set((input.teacherIds as unknown[]).map(identifier))];
+  })();
+  if(input.teacherIds!==undefined)requireAccess(actor.admin||(teacherIds.length===existing.length&&teacherIds.every(id=>existing.includes(id))));
+  valid(teacherIds.includes(teacherId),'O professor responsável deve fazer parte da equipe.');
+  teacherIds=teacherIds.filter(id=>id!==teacherId);
+  for(const id of teacherIds)eligibleMember(id,['admin','ebd_teacher']);
   const id = old?.id ?? randomUUID(),
     capacity = count(input.capacity ?? old?.capacity, "a capacidade");
   valid(capacity >= enrollmentCount(id), "A capacidade não comporta os matriculados.");
@@ -51,6 +60,8 @@ function saveClass(actor: Actor, input: Input) {
     field(input.room ?? old?.room ?? "", "sala"),
     choice(input.visibility ?? old?.visibility ?? "members", ["members", "public"], "a visibilidade"),
   );
+  run('DELETE FROM ebd_class_teachers WHERE classId=?',id);
+  for(const memberId of teacherIds)run('INSERT INTO ebd_class_teachers(classId,memberId) VALUES(?,?)',id,memberId);
   return id;
 }
 function enroll(actor: Actor, input: Input, join: boolean) {
@@ -86,7 +97,7 @@ function saveLesson(actor: Actor, input: Input) {
   const { startAt, endAt } = interval(input.startAt ?? old?.startAt, input.endAt ?? old?.endAt);
   const id = old?.id ?? randomUUID();
   run(
-    `INSERT INTO ebd_lessons(id,classId,title,startAt,endAt,checkinCode,checkinOpen) VALUES(?,?,?,?,?,?,?)
+    `INSERT INTO ebd_lessons(id,classId,title,startAt,endAt,checkinCode,checkinOpen,attendanceCode) VALUES(?,?,?,?,?,?,?,?)
     ON CONFLICT(id) DO UPDATE SET title=excluded.title,startAt=excluded.startAt,endAt=excluded.endAt,checkinOpen=excluded.checkinOpen`,
     id,
     classId,
@@ -94,7 +105,8 @@ function saveLesson(actor: Actor, input: Input) {
     startAt,
     endAt,
     old?.checkinCode ?? code(),
-    Number(boolean(input.checkinOpen ?? Boolean(old?.checkinOpen))),
+    Number(boolean(input.checkinOpen ?? (old ? Boolean(old.checkinOpen) : true))),
+    String(randomInt(0,10000)).padStart(4,'0'),
   );
   return id;
 }
@@ -107,6 +119,7 @@ export function ebdAction(actor: Actor, action: string, p: Input) {
       const group = classRow(identifier(p.id));
       const archived = boolean(p.archived ?? true);
       if (!archived) eligibleMember(group.teacherId, ["admin", "ebd_teacher"]);
+      if(!archived)for(const row of all<{memberId:string}>('SELECT memberId FROM ebd_class_teachers WHERE classId=?',group.id))eligibleMember(row.memberId,['admin','ebd_teacher']);
       run("UPDATE ebd_classes SET archived=? WHERE id=?", Number(archived), group.id);
       return group.id;
     }
@@ -145,7 +158,7 @@ export function ebdAction(actor: Actor, action: string, p: Input) {
     }
     case "lesson.checkin":
     case "attendance.save": {
-      const lesson = getRow<EbdLesson>("ebd_lessons", identifier(p.lessonId));
+      const lesson = getRow<EbdLesson & {attendanceCode:string}>("ebd_lessons", identifier(p.lessonId));
       const group = classRow(lesson.classId);
       valid(!group.archived && !lesson.cancelled, "Aula indisponível.");
       let memberId = actor.id,
@@ -162,7 +175,8 @@ export function ebdAction(actor: Actor, action: string, p: Input) {
             Date.now() <= Date.parse(lesson.endAt),
           "Chamada fechada.",
         );
-        valid(field(p.code, "código", true, 40).toUpperCase() === lesson.checkinCode, "Código inválido.");
+        const supplied=field(p.code,"código",true,4);
+        valid(/^\d{4}$/.test(supplied)&&supplied===lesson.attendanceCode,"Código inválido. Informe os 4 dígitos desta aula.");
         valid(
           !one("SELECT 1 FROM ebd_attendance WHERE lessonId=? AND memberId=?", lesson.id, memberId),
           "Chamada já registrada.",

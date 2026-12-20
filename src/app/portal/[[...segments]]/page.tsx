@@ -49,7 +49,7 @@ export default async function PortalPage({params,searchParams}:{params:Promise<{
     case '/empreendedores/meus-negocios':return <MemberBusinesses/>;
     case '/dashboard/cells':return <ManageCells/>;
     case '/dashboard/members':return <ManageMembers/>;
-    case '/dashboard/ebd':return <ManageEbd/>;
+    case '/dashboard/ebd':return <ManageEbd searchParams={searchParams}/>;
     case '/dashboard/events':return <ManageEvents/>;
     case '/dashboard/ministries':return <ManageMinistries/>;
     case '/dashboard/calendar':return <ManageCalendar/>;
